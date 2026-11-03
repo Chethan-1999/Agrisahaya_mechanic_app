@@ -12,7 +12,7 @@ import adminConfig from './capacitor.admin.config';
 //    the emulator have to share a scheme.
 const config: CapacitorConfig = {
   appId: 'com.agrisahaya.mechanic',
-  appName: 'MechanicApp',
+  appName: 'AgriSahay',
   webDir: 'dist',
   plugins: {
     // Native phone OTP (src/services/otp/nativeOtpProvider.ts). skipNativeAuth: the native SDK only sends the

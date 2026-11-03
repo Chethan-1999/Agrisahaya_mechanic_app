@@ -1,6 +1,6 @@
 # The local Firebase backend (Auth, Firestore and Functions emulators) — run it with `make backend-up`.
 # The Android emulator and the Vite dev server stay on the Mac; they reach this through the published ports.
-FROM node:20-trixie-slim
+FROM node:24-trixie-slim
 
 # Java runs the Firestore and Auth emulators (firebase-tools 15 needs 21); curl is for the healthcheck and autosave.
 RUN apt-get update \
