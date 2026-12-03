@@ -19,7 +19,14 @@ const config: CapacitorConfig = {
     // SMS and returns a verificationId; the JS SDK signs in, so the app keeps a single (JS) auth session.
     FirebaseAuthentication: { skipNativeAuth: true, providers: ['phone'] },
   },
-  ...(process.env.CAP_LOCAL_DEV === '1' ? { server: { cleartext: true, androidScheme: 'http' } } : {}),
+  ...(process.env.CAP_LOCAL_DEV === '1'
+    ? {
+        server: { cleartext: true, androidScheme: 'http' },
+        // A free ngrok tunnel answers browser User-Agents with its "You are about to visit" page instead of the
+        // emulators' response; a non-browser one gets through. Local builds only (scripts/local-dev.mjs).
+        overrideUserAgent: 'AgriSahayaLocalDev',
+      }
+    : {}),
 };
 
 // The Capacitor CLI has no --config flag — it always loads this file. CAP_APP=admin

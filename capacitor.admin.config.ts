@@ -10,7 +10,14 @@ const config: CapacitorConfig = {
   appName: 'AgriSahayaAdmin',
   webDir: 'dist/admin',
   android: { path: 'android-admin' },
-  ...(process.env.CAP_LOCAL_DEV === '1' ? { server: { cleartext: true, androidScheme: 'http' } } : {}),
+  ...(process.env.CAP_LOCAL_DEV === '1'
+    ? {
+        server: { cleartext: true, androidScheme: 'http' },
+        // A free ngrok tunnel answers browser User-Agents with its "You are about to visit" page instead of the
+        // emulators' response; a non-browser one gets through. Local builds only (scripts/local-dev.mjs).
+        overrideUserAgent: 'AgriSahayaLocalDev',
+      }
+    : {}),
 };
 
 export default config;

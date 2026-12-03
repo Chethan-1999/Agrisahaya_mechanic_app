@@ -13,7 +13,8 @@
     "logs": "cd .. && docker compose logs --follow --tail=100 backend",
     "create-admin": "tsx scripts/create-admin.ts",
     "otp-bypass": "tsx scripts/otp-bypass.ts",
-    "settings": "tsx scripts/settings.ts"
+    "settings": "tsx scripts/settings.ts",
+    "prod-data": "tsx scripts/pull-prod-data.ts"
   },
   "dependencies": {
     "firebase-admin": "^12.6.0",
