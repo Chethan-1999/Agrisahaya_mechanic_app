@@ -101,6 +101,10 @@ h2 { margin: 0 0 18px; font-size: 26px; }
 .field input:focus, .field select:focus, .field textarea:focus, .jobs-table input:focus, .assign-table select:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(22, 128, 71, 0.12); }
 .field .invalid { border-color: var(--danger); }
 .field small { color: var(--danger); }
+/* 4-digit PIN (PinInput): same field, bigger spaced digits. The extra left padding balances the trailing letter-spacing. */
+.field input.pin-input, .auth-page .field input.pin-input { min-height: 58px; padding: 0 14px 0 calc(14px + 0.55em); text-align: center; font-size: 26px; font-weight: 900; letter-spacing: 0.55em; font-variant-numeric: tabular-nums; }
+.field input.pin-input::placeholder { color: var(--muted); letter-spacing: 0.55em; }
+.auth-page .forgot-pin-link { justify-self: end; min-height: 36px; font-size: 14px; }
 .state-select { position: relative; }
 .state-options { position: absolute; z-index: 15; top: calc(100% + 8px); left: 0; right: 0; display: grid; gap: 4px; max-height: 232px; overflow: auto; padding: 8px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
 .state-options button, .state-options span { min-height: 40px; padding: 9px 12px; border-radius: 10px; background: transparent; color: var(--text); text-align: left; font-weight: 800; }

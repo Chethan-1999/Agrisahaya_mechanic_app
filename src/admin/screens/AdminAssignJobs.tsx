@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import { isWorkingStatus } from '../../../functions/src/shared/technicianStatus';
 import { PullToRefresh } from '../../components/PullToRefresh';
 import { jobStatusMeta, type ConfirmDialog, type Toast } from '../../components/ui';
 import { assignJob, cancelJob, completeJobAsAdmin, sortForAdmin, visibleJobs } from '../../services/jobs';
@@ -24,7 +25,7 @@ export function AdminAssignJobs({ askConfirm, jobs, mechanics, onJobSaved, onRef
 
   // Newest job first, whatever its status.
   const board = useMemo(() => sortForAdmin(visibleJobs(jobs)), [jobs]);
-  const activeTechnicians = useMemo(() => mechanics.filter((mechanic) => mechanic.status === 'active'), [mechanics]);
+  const activeTechnicians = useMemo(() => mechanics.filter((mechanic) => isWorkingStatus(mechanic.status)), [mechanics]);
   const technicianName = (id: string | null) => (id ? (mechanics.find((mechanic) => mechanic.id === id)?.fullName ?? 'Unknown') : '');
 
   function stopEditing(job: Job) {
@@ -80,7 +81,7 @@ export function AdminAssignJobs({ askConfirm, jobs, mechanics, onJobSaved, onRef
               const technicianId = selected[job.id] ?? job.technicianId ?? '';
               const markCompleted = completed[job.id] ?? false;
               const currentName = technicianName(job.technicianId);
-              // A held job's own technician stays selectable even if since deactivated, so the dropdown never shows a blank current value.
+              // A held job's own technician stays selectable even if no longer listed, so the dropdown never shows a blank current value.
               const options = job.technicianId && !activeTechnicians.some((technician) => technician.id === job.technicianId)
                 ? [...activeTechnicians, ...mechanics.filter((mechanic) => mechanic.id === job.technicianId)]
                 : activeTechnicians;
@@ -95,7 +96,7 @@ export function AdminAssignJobs({ askConfirm, jobs, mechanics, onJobSaved, onRef
                   <td>
                     {currentName || finished
                       ? <span className={job.status === 'completed' ? 'assignment-status completed' : 'assignment-status'}><strong>{meta.label.toUpperCase()}</strong>{currentName && <small>{currentName}</small>}</span>
-                      : <span className="not-assigned">{job.status === 'declined' ? 'Declined — reassign' : job.needsReassignment ? 'Mechanic deactivated — reassign' : 'Not assigned'}</span>}
+                      : <span className="not-assigned">{job.status === 'declined' ? 'Declined — reassign' : job.needsReassignment ? 'Taken back — reassign' : 'Not assigned'}</span>}
                   </td>
                   <td>
                     <select aria-label={`Assign mechanic for ${job.jobCode || job.farmerName}`} disabled={locked} onChange={(event) => setSelected((current) => ({ ...current, [job.id]: event.target.value }))} value={technicianId}>
@@ -133,7 +134,7 @@ export function AdminAssignJobs({ askConfirm, jobs, mechanics, onJobSaved, onRef
           </tbody>
         </table>
         {board.length === 0 && <p className="empty">No jobs available to assign.</p>}
-        {activeTechnicians.length === 0 && <p className="empty">No active mechanics available. Approve mechanics before assigning jobs.</p>}
+        {activeTechnicians.length === 0 && <p className="empty">No active mechanics available. Activate a mechanic before assigning jobs.</p>}
       </div>
     </section>
     </PullToRefresh>

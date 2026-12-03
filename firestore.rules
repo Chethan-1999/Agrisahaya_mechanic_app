@@ -14,7 +14,7 @@ service cloud.firestore {
       return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    // Every write below is denied on purpose: signup, approval, profile
+    // Every write below is denied on purpose: signup, PINs, account status, profile
     // changes, and every job transition happen inside a Cloud Function via
     // the Admin SDK, which isn't subject to these rules at all. See
     // Blueprint §10 — reads are the only thing the client does directly.
@@ -62,9 +62,19 @@ service cloud.firestore {
       allow write: if false; // written only by postAnnouncement (functions/src/announcementFunctions.ts)
     }
 
-    // No otpRequests/pendingSignups collections — phone verification is
-    // Firebase's own Phone Auth now, not a hand-rolled OTP store. See
-    // services/otp/ on the client and functions/src/signupFunctions.ts.
+    // PIN hashes and lockout counters (functions/src/pinFunctions.ts). Server-only: no client, not even the owner or an
+    // admin, may read or write them.
+    match /pins/{uid} {
+      allow read, write: if false;
+    }
+
+    // Per-network request counters for the PIN functions (functions/src/lib/rateLimit.ts). Server-only.
+    match /rateLimits/{id} {
+      allow read, write: if false;
+    }
+
+    // No otpRequests/pendingSignups collections: the OTP (now used only by Forgot PIN) is Firebase's own Phone Auth,
+    // not a hand-rolled OTP store. See services/otp/ on the client.
 
     match /{document=**} {
       allow read, write: if false;

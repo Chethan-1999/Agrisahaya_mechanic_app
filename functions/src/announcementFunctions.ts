@@ -6,6 +6,7 @@ import * as notify from './lib/notifications';
 import { onCall } from './lib/onCall';
 import { pushBroadcast, type PushPayload } from './lib/push';
 import { optionalTrimmed } from './lib/request';
+import { WORKING_STATUSES } from './shared/technicianStatus';
 
 const PUSH_BROADCAST_TIMEOUT_MS = 5000;
 
@@ -49,7 +50,7 @@ export const postAnnouncement = onCall(async (request) => {
     createdAt: new Date().toISOString(),
   });
 
-  const activeTechnicians = await db.collection('technicians').where('status', '==', 'active').get();
+  const activeTechnicians = await db.collection('technicians').where('status', 'in', [...WORKING_STATUSES]).get();
   const tokens = activeTechnicians.docs
     .map((doc) => doc.data().fcmToken as string | undefined)
     .filter((token): token is string => Boolean(token));

@@ -4,6 +4,10 @@ import { auth, db } from './lib/firebaseAdmin';
 import { onCall } from './lib/onCall';
 import { normalizePhone } from './lib/phone';
 
+// Stands in for the `phone` sign-in provider, which Forgot PIN's setPin requires (pinFunctions.ts honours it only in
+// the emulator).
+const LOCAL_OTP_CLAIMS = { otpVerified: true };
+
 /**
  * Local-dev-only sign-in shortcut, paired with the client's local OTP
  * provider (src/services/otp/localOtpProvider.ts) — that provider generates
@@ -38,7 +42,7 @@ export const devSignIn = onCall(async (request) => {
   const existingTechnician = await db.collection('technicians').where('phoneNumber', '==', phone).limit(1).get();
 
   if (!existingTechnician.empty) {
-    const customToken = await auth.createCustomToken(existingTechnician.docs[0].id);
+    const customToken = await auth.createCustomToken(existingTechnician.docs[0].id, LOCAL_OTP_CLAIMS);
     return { customToken };
   }
 
@@ -53,6 +57,6 @@ export const devSignIn = onCall(async (request) => {
     userRecord = await auth.createUser({ phoneNumber: phone });
   }
 
-  const customToken = await auth.createCustomToken(userRecord.uid);
+  const customToken = await auth.createCustomToken(userRecord.uid, LOCAL_OTP_CLAIMS);
   return { customToken };
 });

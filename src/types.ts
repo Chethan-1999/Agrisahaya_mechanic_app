@@ -161,7 +161,7 @@ export type FarmerSubscriptionStatus = 'pending' | 'approved' | 'rejected';
 /** How a server SMS went — see `SmsStatus` in functions/src/lib/sms.ts. `queued` = the gateway phone is offline. */
 export type SmsStatus = 'not-configured' | 'sent' | 'queued' | 'failed';
 
-/** A technician-approval SMS's outcome as `reviewSignup` returns it; `error` states the problem in a few words. */
+/** A server SMS's outcome (e.g. a farmer subscription SMS); `error` states the problem in a few words. */
 export type SmsOutcome = { status: SmsStatus; error?: string; phoneNumber: string; message: string };
 
 /** A doc in `farmerSubscriptions`. */

@@ -23,6 +23,8 @@ const FUNCTION_ERROR_KEYS: Record<string, StringKey> = {
   // "internal"), 'unauthenticated' means the sign-in ended.
   'functions/internal': 'somethingWentWrong',
   'functions/unauthenticated': 'sessionExpiredError',
+  // The PIN functions' per-network limit (functions/src/lib/rateLimit.ts); its message is English-only.
+  'functions/resource-exhausted': 'tooManyRequests',
 };
 
 /** The plain-language message for a Firestore/connection failure, or null when `err`'s own message is fine to show. */

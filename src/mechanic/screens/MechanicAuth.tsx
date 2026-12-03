@@ -1,17 +1,21 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { signOut } from 'firebase/auth';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { Input, type Toast } from '../../components/ui';
+import { Input, PinInput, type Toast } from '../../components/ui';
 import { auth } from '../../firebase';
+import { needsSignup } from '../../../functions/src/shared/technicianStatus';
 import { OtpLimitError, usePhoneOtp } from '../../hooks/usePhoneOtp';
 import { useI18n } from '../../i18n/I18nContext';
-import { completeSignup } from '../../services/auth';
+import type { StringKey } from '../../i18n/strings';
+import { checkPinStatus, completeSignup, loginWithPin, setPin } from '../../services/auth';
 import { getMechanic, revokeOtherSessions } from '../../services/mechanics';
 import { otpErrorKey } from '../../services/otp/otpErrors';
 import { MechanicFields } from '../../shared/MechanicFields';
 import type { Mechanic, MechanicForm } from '../../types';
 import { emptyMechanicForm } from '../../types';
+import { lockTimeLeft, pinEntryProblem, viewForPinStatus } from '../../utils/pinRouting';
 import { clearSignupDraft, loadSignupDraft, saveSignupDraft } from '../../utils/signupDraft';
-import { hasErrors, validateProfileForm, type ValidationErrors } from '../../utils/validation';
+import { hasErrors, isValidPhone, toE164, validateProfileForm, type ValidationErrors } from '../../utils/validation';
 import { withTimeout } from '../../utils/withTimeout';
 
 const toPhoneDigits = (value: string) => value.replace(/\D/g, '').slice(0, 10);
@@ -39,18 +43,22 @@ function useOtpTimeLeft(expiresAt: number | null): number | null {
 // normal network timeout would fire while they're still solving it.
 const OTP_SEND_TIMEOUT_MS = 3 * 60 * 1000;
 
+/** Login (phone + PIN), Forgot PIN (phone + OTP + new PIN), or the profile form that finishes a sign-up. */
+type View = 'pin' | 'forgot' | 'profile';
+
 /**
- * Merged login/signup: phone-OTP verification only, no PIN. After OTP
- * verifies, an existing technician (technicians/{uid} already exists) is
- * revealed directly; a brand-new phone number is walked through the profile
- * form and completeSignup. Both paths call revokeOtherSessions right after
- * sign-in to enforce "only one phone at a time" (see technicianFunctions.ts)
- * — it only revokes sessions from before this sign-in, and the
- * getIdToken(true) refresh after it confirms THIS device's session survived.
+ * Phone + 4-digit PIN sign-in (see functions/src/pinFunctions.ts).
+ *  - Login: phone + PIN. Once the number is typed, an account from before PINs existed opens Forgot PIN by itself and
+ *    an unknown number moves to Sign Up.
+ *  - Sign Up: phone + PIN twice, no OTP, then the profile form.
+ *  - Forgot PIN: phone, OTP, then the new PIN twice. The only place an OTP is used.
+ * Every path ends signed in to Firebase with the server's custom token. revokeOtherSessions then enforces "only one
+ * phone at a time" (technicianFunctions.ts), and the getIdToken(true) refresh confirms this device's session survived.
  */
-export function MechanicAuth({ mode, onExisting, onNew, setToast, withLoading }: {
+export function MechanicAuth({ mode, onExisting, onModeChange, onNew, setToast, withLoading }: {
   mode: 'login' | 'signup';
   onExisting: (mechanicId: string, technician: Mechanic) => void;
+  onModeChange: (mode: 'login' | 'signup') => void;
   onNew: (mechanicId: string) => void;
   setToast: (toast: Toast) => void;
   withLoading: (action: () => Promise<void>) => Promise<void>;
@@ -58,51 +66,87 @@ export function MechanicAuth({ mode, onExisting, onNew, setToast, withLoading }:
   const { t } = useI18n();
   const { clearOtpSession, confirmOtp, expiresAt, otp, phoneNumber, sendOtp, session, setOtp, setPhoneNumber } = usePhoneOtp();
   const otpTimeLeft = useOtpTimeLeft(expiresAt);
-  const [step, setStep] = useState<'verify' | 'profile'>('verify');
+  const [view, setView] = useState<View>('pin');
   const [form, setForm] = useState<MechanicForm>(emptyMechanicForm);
+  const [pin, setPinValue] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [pinErrors, setPinErrors] = useState<{ pin?: string; confirmPin?: string; phone?: string }>({});
   const [sentOtp, setSentOtp] = useState<string | null>(null);
   const [otpVerified, setOtpVerified] = useState(false);
-  const [loggingIn, setLoggingIn] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<ValidationErrors>({});
+  // The number the last automatic PIN-status check was for, so retyping the same digits doesn't check it again.
+  const checkedPhone = useRef('');
 
   useEffect(() => {
-    setStep('verify');
-    setForm(mode === 'signup' ? { ...emptyMechanicForm, ...loadSignupDraft() } : emptyMechanicForm);
+    setView('pin');
+    setPinValue('');
+    setConfirmPin('');
+    setPinErrors({});
     setSentOtp(null);
     setOtpVerified(false);
-    setLoggingIn(false);
+    setBusy(false);
     setErrors({});
   }, [mode]);
 
+  function resetPins() {
+    setPinValue('');
+    setConfirmPin('');
+    setPinErrors({});
+  }
+
   function updateField(key: keyof MechanicForm, value: string) {
     setForm((current) => {
-      const next = { ...current, [key]: key === 'phoneNumber' ? toPhoneDigits(value) : value };
-      if (mode === 'signup') {
-        const { phoneNumber: _phoneNumber, ...draft } = next;
-        saveSignupDraft(draft);
-      }
+      const next = { ...current, [key]: value };
+      const { phoneNumber: _phoneNumber, ...draft } = next;
+      saveSignupDraft(draft);
       return next;
     });
   }
 
   function updatePhoneNumber(value: string) {
-    setPhoneNumber(toPhoneDigits(value));
-    setForm((current) => ({ ...current, phoneNumber: toPhoneDigits(value) }));
+    const digits = toPhoneDigits(value);
+    setPhoneNumber(digits);
     setSentOtp(null);
     setOtpVerified(false);
     clearOtpSession();
-    setErrors((current) => ({ ...current, phoneNumber: undefined }));
+    setPinErrors((current) => ({ ...current, phone: undefined }));
+
+    if (mode === 'login' && view === 'pin' && isValidPhone(digits) && checkedPhone.current !== digits) {
+      checkedPhone.current = digits;
+      void routeByPinStatus(digits);
+    }
   }
 
-  function clearSignupForm() {
-    clearSignupDraft();
-    setPhoneNumber('');
+  // Quiet check while the technician moves on to the PIN: a failure here just leaves them on Login, where verifyPin
+  // gives the same answer.
+  async function routeByPinStatus(digits: string) {
+    try {
+      const next = viewForPinStatus(await withTimeout(checkPinStatus(toE164(digits)), t('slowConnectionError')));
+      if (next === 'forgot') openForgot('setPinFirst');
+      if (next === 'signup') {
+        setToast({ kind: 'success', text: t('noAccountSignUpNow') });
+        onModeChange('signup');
+      }
+    } catch (err) {
+      console.warn('checkPinStatus failed:', err);
+    }
+  }
+
+  function openForgot(message?: StringKey) {
+    resetPins();
     setOtp('');
-    setForm(emptyMechanicForm);
-    setSentOtp(null);
     setOtpVerified(false);
-    clearOtpSession();
-    setErrors({});
+    setView('forgot');
+    if (message) setToast({ kind: 'success', text: t(message) });
+  }
+
+  function backToLogin() {
+    // Forgot PIN's OTP signs the phone in; leaving before a new PIN is saved shouldn't leave that session behind.
+    if (otpVerified) void signOut(auth);
+    resetPins();
+    setOtpVerified(false);
+    setView('pin');
   }
 
   // Turns a raw OTP failure ("Firebase: ... (auth/operation-not-allowed).") into a plain translated message —
@@ -122,14 +166,6 @@ export function MechanicAuth({ mode, onExisting, onNew, setToast, withLoading }:
     return new Error(t(key));
   }
 
-  async function confirmOtpOrThrow() {
-    try {
-      await withTimeout(confirmOtp(), t('networkError'));
-    } catch (err) {
-      throw toOtpError(err);
-    }
-  }
-
   async function send() {
     await withLoading(async () => {
       let result: Awaited<ReturnType<typeof sendOtp>>;
@@ -146,83 +182,149 @@ export function MechanicAuth({ mode, onExisting, onNew, setToast, withLoading }:
     });
   }
 
-  // Signing in from either tab with a number that already has an account just opens that account.
-  async function openExistingAccount(uid: string, technician: Mechanic) {
-    await withTimeout(revokeOtherSessions(), t('slowConnectionError'));
-    await withTimeout(auth.currentUser?.getIdToken(true) ?? Promise.resolve(''), t('slowConnectionError'));
-    if (mode === 'signup') setToast({ kind: 'success', text: t('alreadyRegisteredOpening') });
-    onExisting(uid, technician);
-  }
+  /** Runs once Firebase holds a session: opens the account, or the profile form when it has none yet. */
+  async function afterSignIn() {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error(t('signInFailed'));
 
-  async function verifySignupOtp() {
-    if (!session) {
-      setToast({ kind: 'error', text: t('sendCodeFirst') });
+    const technician = await withTimeout(getMechanic(uid), t('slowConnectionError'));
+    if (technician && !needsSignup(technician.status)) {
+      await withTimeout(revokeOtherSessions(), t('slowConnectionError'));
+      await withTimeout(auth.currentUser?.getIdToken(true) ?? Promise.resolve(''), t('slowConnectionError'));
+      onExisting(uid, technician);
       return;
     }
 
-    await withLoading(async () => {
-      await confirmOtpOrThrow();
-      const uid = auth.currentUser?.uid;
-      if (!uid) throw new Error(t('signInFailed'));
+    setForm({ ...emptyMechanicForm, ...loadSignupDraft(), phoneNumber: phoneNumber.trim() });
+    setErrors({});
+    setView('profile');
+  }
 
-      const technician = await withTimeout(getMechanic(uid), t('slowConnectionError'));
-      if (technician) {
-        await openExistingAccount(uid, technician);
-        return;
+  function requireValidPhone(): boolean {
+    if (isValidPhone(phoneNumber)) return true;
+    setPinErrors((current) => ({ ...current, phone: t('enterValidPhone') }));
+    return false;
+  }
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await withLoading(action);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function login(event: FormEvent) {
+    event.preventDefault();
+    setPinErrors({});
+    if (!requireValidPhone()) return;
+    if (pin.length !== 4) {
+      setPinErrors({ pin: t('pinInvalid') });
+      return;
+    }
+
+    await run(async () => {
+      const result = await withTimeout(loginWithPin(toE164(phoneNumber), pin), t('slowConnectionError'));
+
+      switch (result.status) {
+        case 'OK':
+          await afterSignIn();
+          return;
+        case 'WRONG_PIN':
+          setPinValue('');
+          setPinErrors({ pin: t('pinWrong').replace('{count}', String(result.attemptsLeft)) });
+          return;
+        case 'LOCKED': {
+          const left = lockTimeLeft(result.lockedUntil, Date.now());
+          const time = t(left.unit === 'minutes' ? 'durationMinutes' : 'durationHours').replace('{n}', String(left.n));
+          setPinValue('');
+          setPinErrors({ pin: t('pinLocked').replace('{time}', time) });
+          return;
+        }
+        default: {
+          const next = viewForPinStatus(result.status);
+          if (next === 'forgot') openForgot('setPinFirst');
+          if (next === 'signup') {
+            setToast({ kind: 'success', text: t('noAccountSignUpNow') });
+            onModeChange('signup');
+          }
+        }
       }
-
-      setForm((current) => ({ ...current, phoneNumber: phoneNumber.trim() }));
-      setOtpVerified(true);
-      setErrors({});
-      setToast({ kind: 'success', text: t('otpVerifiedComplete') });
     });
   }
 
-  async function verify(event: FormEvent) {
-    event.preventDefault();
-    if (loggingIn) return;
+  /** Checks the two PIN entries; shows what's wrong and returns false when they can't be used. */
+  function checkPinEntries(): boolean {
+    const problem = pinEntryProblem(pin, confirmPin);
+    if (problem === 'pinInvalid') setPinErrors({ pin: t('pinInvalid') });
+    if (problem === 'pinMismatch') {
+      setConfirmPin('');
+      setPinErrors({ confirmPin: t('pinMismatch') });
+    }
+    return problem === null;
+  }
 
+  async function signUp(event: FormEvent) {
+    event.preventDefault();
+    setPinErrors({});
+    if (!requireValidPhone() || !checkPinEntries()) return;
+
+    await run(async () => {
+      const result = await withTimeout(setPin('new', pin, toE164(phoneNumber)), t('slowConnectionError'));
+
+      if (result === 'ACCOUNT_EXISTS') {
+        setToast({ kind: 'success', text: t('alreadyRegisteredLogin') });
+        onModeChange('login');
+        return;
+      }
+      await afterSignIn();
+    });
+  }
+
+  async function verifyForgotOtp() {
     if (!session) {
       setToast({ kind: 'error', text: t('sendCodeFirst') });
       return;
     }
 
-    setLoggingIn(true);
-    try {
-      await withLoading(async () => {
-        await confirmOtpOrThrow();
-        const uid = auth.currentUser?.uid;
-        if (!uid) throw new Error(t('signInFailed'));
+    await run(async () => {
+      try {
+        await withTimeout(confirmOtp(), t('networkError'));
+      } catch (err) {
+        throw toOtpError(err);
+      }
+      setOtpVerified(true);
+      setToast({ kind: 'success', text: t('otpVerifiedSetPin') });
+    });
+  }
 
-        const technician = await withTimeout(getMechanic(uid), t('slowConnectionError'));
-        if (technician) {
-          await openExistingAccount(uid, technician);
-          return;
-        }
-
-        // No account yet: the phone is already verified, so go straight to the sign-up details — no second code.
-        setForm((current) => ({ ...current, ...loadSignupDraft(), phoneNumber: phoneNumber.trim() }));
-        setToast({ kind: 'success', text: t('noAccountSignUpNow') });
-        setStep('profile');
-      });
-    } finally {
-      setLoggingIn(false);
+  async function saveNewPin(event: FormEvent) {
+    event.preventDefault();
+    setPinErrors({});
+    if (!otpVerified) {
+      setToast({ kind: 'error', text: t('sendCodeFirst') });
+      return;
     }
+    if (!checkPinEntries()) return;
+
+    await run(async () => {
+      await withTimeout(setPin('reset', pin), t('slowConnectionError'));
+      setToast({ kind: 'success', text: t('pinSaved') });
+      await afterSignIn();
+    });
   }
 
   async function submitProfile(event: FormEvent) {
     event.preventDefault();
-    if (mode === 'signup' && !otpVerified) {
-      setToast({ kind: 'error', text: t('verifyOtpEnableFields') });
-      return;
-    }
 
     const { phoneNumber: _phoneNumber, ...profile } = form;
     const nextErrors = validateProfileForm(profile);
     setErrors(nextErrors);
     if (hasErrors(nextErrors)) return;
 
-    await withLoading(async () => {
+    await run(async () => {
       await withTimeout(completeSignup(profile), t('slowConnectionError'));
       const uid = auth.currentUser?.uid;
       if (!uid) throw new Error(t('signInFailed'));
@@ -232,52 +334,77 @@ export function MechanicAuth({ mode, onExisting, onNew, setToast, withLoading }:
     });
   }
 
+  function clearProfileForm() {
+    clearSignupDraft();
+    setForm({ ...emptyMechanicForm, phoneNumber: phoneNumber.trim() });
+    setErrors({});
+  }
+
+  const phoneInput = (
+    <Input error={pinErrors.phone} inputMode="numeric" label={t('mobileNumber')} maxLength={10} onChange={updatePhoneNumber} pattern="[0-9]*" value={phoneNumber} />
+  );
+
   const otpTimer = otpTimeLeft === null ? null : (
     <p className={otpTimeLeft > 0 ? 'muted otp-timer' : 'error-text otp-timer'}>
       {otpTimeLeft > 0 ? t('otpReuseTimer').replace('{time}', formatCountdown(otpTimeLeft)) : t('otpTimerExpired')}
     </p>
   );
 
-  if (mode === 'signup') {
+  if (view === 'profile') {
     return (
       <form className="form-grid" onSubmit={(event) => void submitProfile(event)}>
-        <div className="otp-row">
-          <Input disabled={otpVerified} error={errors.phoneNumber} inputMode="numeric" label={t('mobileNumber')} maxLength={10} onChange={updatePhoneNumber} pattern="[0-9]*" value={phoneNumber} />
-          <button className="secondary" disabled={otpVerified} onClick={() => void send()} type="button">{t('sendOtp')}</button>
-        </div>
-        {!otpVerified && otpTimer}
-        <div className="otp-row">
-          <Input disabled={otpVerified} label={t('otpVerification')} onChange={setOtp} value={otp} />
-          <button className="secondary" disabled={otpVerified} onClick={() => void verifySignupOtp()} type="button">{t('verifyButton')}</button>
-        </div>
-        {sentOtp && sentOtp !== 'sent' && !otpVerified && <p className="success-text">Dev code: {sentOtp}</p>}
-        <p className={otpVerified ? 'success-text' : 'muted'}>{otpVerified ? t('otpVerifiedFields') : t('verifyOtpEnableFields')}</p>
-        <MechanicFields disabled={!otpVerified} errors={errors} form={form} onChange={updateField} translated />
-        <button className="secondary" onClick={clearSignupForm} type="button">{t('clear')}</button>
-        <button className="primary" type="submit">{t('submitButton')}</button>
+        <p className="success-text">{t('completeProfileToFinish')}</p>
+        <MechanicFields errors={errors} form={form} onChange={updateField} translated />
+        <button className="secondary" onClick={clearProfileForm} type="button">{t('clear')}</button>
+        <button className="primary" disabled={busy} type="submit">{t('submitButton')}</button>
       </form>
     );
   }
 
-  if (step === 'profile') {
+  if (mode === 'signup') {
     return (
-      <form className="form-grid" onSubmit={(event) => void submitProfile(event)}>
-        <p className="success-text">{t('phoneVerifiedCompleteProfile')}</p>
-        <MechanicFields errors={errors} form={form} onChange={updateField} translated />
-        <button className="primary" type="submit">{t('submitButton')}</button>
+      <form className="form-grid" onSubmit={(event) => void signUp(event)}>
+        {phoneInput}
+        <PinInput autoComplete="new-password" error={pinErrors.pin} label={t('pinLabel')} onChange={setPinValue} value={pin} />
+        <PinInput autoComplete="new-password" error={pinErrors.confirmPin} label={t('confirmPinLabel')} onChange={setConfirmPin} value={confirmPin} />
+        <button className="primary" disabled={busy} type="submit">{t('continueButton')}</button>
+      </form>
+    );
+  }
+
+  if (view === 'forgot') {
+    return (
+      <form className="form-grid" onSubmit={(event) => void saveNewPin(event)}>
+        <p className="muted">{t('forgotPinHelp')}</p>
+        <div className="otp-row">
+          <Input disabled={otpVerified} error={pinErrors.phone} inputMode="numeric" label={t('mobileNumber')} maxLength={10} onChange={updatePhoneNumber} pattern="[0-9]*" value={phoneNumber} />
+          <button className="secondary" disabled={otpVerified} onClick={() => void send()} type="button">{t('sendOtp')}</button>
+        </div>
+        {!otpVerified && otpTimer}
+        <div className="otp-row">
+          <Input disabled={otpVerified} inputMode="numeric" label={t('otpVerification')} onChange={setOtp} value={otp} />
+          <button className="secondary" disabled={otpVerified || busy} onClick={() => void verifyForgotOtp()} type="button">{t('verifyButton')}</button>
+        </div>
+        {sentOtp && sentOtp !== 'sent' && !otpVerified && <p className="success-text">Dev code: {sentOtp}</p>}
+        {otpVerified && (
+          <>
+            <p className="success-text">{t('otpVerifiedSetPin')}</p>
+            <PinInput autoComplete="new-password" error={pinErrors.pin} label={t('newPinLabel')} onChange={setPinValue} value={pin} />
+            <PinInput autoComplete="new-password" error={pinErrors.confirmPin} label={t('confirmPinLabel')} onChange={setConfirmPin} value={confirmPin} />
+            <button className="primary" disabled={busy} type="submit">{t('savePin')}</button>
+          </>
+        )}
+        <button className="text-button forgot-pin-link" onClick={backToLogin} type="button">{t('backToLogin')}</button>
       </form>
     );
   }
 
   return (
-    <form className="form-grid" onSubmit={(event) => void verify(event)}>
-      <div className="login-phone-row">
-        <Input inputMode="numeric" label={t('mobileNumber')} maxLength={10} onChange={updatePhoneNumber} pattern="[0-9]*" value={phoneNumber} />
-        <button className="secondary send-otp-button" onClick={() => void send()} type="button">{t('sendOtp')}</button>
-        {otpTimer}
-      </div>
-      <Input label={t('otp')} onChange={setOtp} value={otp} />
-      <button className="primary" disabled={loggingIn} type="submit">{loggingIn ? t('loggingIn') : t('login')}</button>
+    <form className="form-grid" onSubmit={(event) => void login(event)}>
+      {phoneInput}
+      <PinInput autoComplete="current-password" error={pinErrors.pin} label={t('pinLabel')} onChange={setPinValue} value={pin} />
+      <button className="text-button forgot-pin-link" onClick={() => openForgot()} type="button">{t('forgotPin')}</button>
+      <button className="primary" disabled={busy} type="submit">{busy ? t('loggingIn') : t('login')}</button>
     </form>
   );
 }

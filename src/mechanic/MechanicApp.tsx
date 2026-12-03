@@ -3,7 +3,6 @@ import { Capacitor } from '@capacitor/core';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { useEffect, useState } from 'react';
 
-import { PullToRefresh } from '../components/PullToRefresh';
 import { ConfirmModal, getErrorMessage, type ConfirmDialog } from '../components/ui';
 import { auth } from '../firebase';
 import { useLoadingState } from '../hooks/useLoadingState';
@@ -13,6 +12,7 @@ import { dataErrorKey, isDeveloperMessage } from '../services/dataErrors';
 import { getMechanic, updateDeviceInfo } from '../services/mechanics';
 import { initNotifications } from '../services/notifications';
 import { otpErrorKey } from '../services/otp/otpErrors';
+import { needsSignup } from '../../functions/src/shared/technicianStatus';
 import type { Mechanic } from '../types';
 import { withTimeout } from '../utils/withTimeout';
 import { AuthLayout } from './screens/AuthLayout';
@@ -21,17 +21,13 @@ import { FarmerReferrals } from './screens/FarmerReferrals';
 import { FarmerSubscriptionForm } from './screens/FarmerSubscriptionForm';
 import { Landing } from './screens/Landing';
 import { MechanicAuth } from './screens/MechanicAuth';
-import { MechanicPending } from './screens/MechanicPending';
 import { MechanicProfile } from './screens/MechanicProfile';
 import { isMechanicTabPage, MechanicShell } from './screens/MechanicShell';
-import { ReapplyForm } from './screens/ReapplyForm';
 import { TechnicianJobs } from './screens/TechnicianJobs';
 
 export type MechanicPage =
   | 'landing'
   | 'mechanicAuth'
-  | 'mechanicPending'
-  | 'mechanicReapply'
   | 'mechanicProfile'
   | 'mechanicJobs'
   | 'mechanicCommunity'
@@ -42,7 +38,6 @@ type MechanicSession = { mechanicId: string } | null;
 
 // Where the Android hardware/gesture back button goes from each page; pages not listed are roots (back exits the app).
 const backTarget: Partial<Record<MechanicPage, MechanicPage>> = {
-  mechanicReapply: 'mechanicPending',
   mechanicAuth: 'landing',
   mechanicProfile: 'mechanicJobs',
   mechanicCommunity: 'mechanicJobs',
@@ -113,13 +108,15 @@ export default function MechanicApp() {
     return () => window.clearTimeout(timeoutId);
   }, [toast, setToast]);
 
-  // Reveals a persisted Firebase session's data — looks up technicians/{uid} and sets session+page accordingly.
+  // Reveals a persisted Firebase session's data — looks up technicians/{uid} and opens the app. There is no approval
+  // step: every status opens the jobs screen. A record left `rejected` by the old approval step has to sign up again,
+  // so it is treated like no record at all.
   async function revealSession(user: User): Promise<boolean> {
     const technician = await getMechanic(user.uid);
 
-    if (technician) {
+    if (technician && !needsSignup(technician.status)) {
       setSession({ mechanicId: user.uid });
-      setPage(technician.status === 'active' ? 'mechanicJobs' : 'mechanicPending');
+      setPage('mechanicJobs');
       return true;
     }
 
@@ -185,7 +182,7 @@ export default function MechanicApp() {
   }
 
   useEffect(() => {
-    if (!session || currentMechanic?.status !== 'active') return;
+    if (!session || !currentMechanic?.id) return;
 
     if (page === 'mechanicCommunity') {
       writeAnnouncementsSeenAt(session.mechanicId, new Date().toISOString());
@@ -193,25 +190,7 @@ export default function MechanicApp() {
     } else {
       void refreshUnreadAnnouncements(session.mechanicId);
     }
-  }, [page, session, currentMechanic?.status]);
-
-  // The pending/inactive screen has no other trigger to notice an admin's decision, so poll quietly.
-  useEffect(() => {
-    if (!session || page !== 'mechanicPending') return;
-
-    const mechanicId = session.mechanicId;
-    const intervalId = window.setInterval(() => {
-      void getMechanic(mechanicId)
-        .then((technician) => {
-          if (!technician) return;
-          setCurrentMechanic(technician);
-          if (technician.status === 'active') setPage('mechanicJobs');
-        })
-        .catch(() => undefined);
-    }, 10000);
-
-    return () => window.clearInterval(intervalId);
-  }, [page, session]);
+  }, [page, session, currentMechanic?.id]);
 
   async function loadCurrentMechanic(id: string) {
     await withLoading(async () => setCurrentMechanic(await getMechanic(id)));
@@ -245,7 +224,7 @@ export default function MechanicApp() {
 
   return (
     <div className="app-shell">
-      {/* Invisible reCAPTCHA anchor for firebaseOtpProvider's signInWithPhoneNumber — always mounted, never shown. */}
+      {/* Invisible reCAPTCHA anchor for Forgot PIN's OTP (firebaseOtpProvider's signInWithPhoneNumber) — always mounted, never shown. */}
       <div id="recaptcha-container" />
       {loading && <div className="loading"><span />Loading...</div>}
       {confirmDialog && (
@@ -282,44 +261,20 @@ export default function MechanicApp() {
           </div>
           <MechanicAuth
             mode={authTab}
-            onExisting={(mechanicId, technician) => {
+            onExisting={(mechanicId) => {
               setSession({ mechanicId });
-              setPage(technician.status === 'active' ? 'mechanicJobs' : 'mechanicPending');
+              setPage('mechanicJobs');
             }}
+            onModeChange={setAuthTab}
             onNew={(mechanicId) => {
               setToast({ kind: 'success', text: t('registeredMessage') });
               setSession({ mechanicId });
-              setPage('mechanicPending');
+              setPage('mechanicJobs');
             }}
             setToast={setToast}
             withLoading={withLoading}
           />
         </AuthLayout>
-      )}
-
-      {session && page === 'mechanicPending' && (
-        <PullToRefresh onRefresh={async () => {
-          const technician = await getMechanic(session.mechanicId);
-          if (!technician) return;
-          setCurrentMechanic(technician);
-          if (technician.status === 'active') setPage('mechanicJobs');
-        }}>
-          <MechanicPending mechanic={currentMechanic} onLogout={logout} onReapply={() => setPage('mechanicReapply')} />
-        </PullToRefresh>
-      )}
-
-      {session && currentMechanic && page === 'mechanicReapply' && (
-        <ReapplyForm
-          mechanic={currentMechanic}
-          onBack={() => setPage('mechanicPending')}
-          onSubmitted={async () => {
-            setToast({ kind: 'success', text: t('reapplySubmittedToast') });
-            setCurrentMechanic(await getMechanic(currentMechanic.id));
-            setPage('mechanicPending');
-          }}
-          setToast={setToast}
-          withLoading={withLoading}
-        />
       )}
 
       {session && currentMechanic && page === 'mechanicFarmerForm' && (
