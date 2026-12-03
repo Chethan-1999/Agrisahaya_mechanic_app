@@ -75,7 +75,7 @@ async function main() {
   renameSync(PENDING, APPLIED);
   console.log(
     `Loaded the production snapshot from ${snapshot.pulledAt}: ${snapshot.docs.length} documents and ${snapshot.users.length} Auth accounts ` +
-      `(local data replaced). Admins sign in with LOCAL_ADMIN_PASSWORD${process.env.LOCAL_ADMIN_PASSWORD ? '' : ` ("${adminPassword}")`}; ` +
+      '(local data replaced). Admins sign in with LOCAL_ADMIN_PASSWORD; ' +
       'technicians set a new PIN through Forgot PIN (OTP codes are in the emulator UI, http://localhost:4000/auth).',
   );
 
