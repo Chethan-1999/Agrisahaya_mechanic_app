@@ -1,6 +1,6 @@
 .PHONY: web sync icons icons-admin apk local-phone local-apks prod-apks prod-aabs upload-key deploy-prod admin admin-prod emulator emulator-reset wait-emulator doctor install launch run local stop-emulator logs clean \
 	sync-admin apk-admin install-admin launch-admin run-admin logs-admin clean-admin local-phone-admin local-admin \
-	settings-show settings-set settings-seed settings-pull data-pull call sms-test \
+	settings-show settings-set settings-seed settings-pull data-pull migrate-status migrate-status-local call sms-test \
 	backend-up backend-down backend-restart backend-reset logs-functions logs-functions-prod
 
 # Override any of these on the command line, e.g. `make run AVD_NAME=Pixel_7`
@@ -218,6 +218,18 @@ deploy-prod:
 	@echo "==> Deploying backend to Firebase project '$(PROD_PROJECT)' (from .env)"
 	cd functions && npm install && npm run build
 	npx firebase-tools deploy --only functions,firestore --project $(PROD_PROJECT)
+	@echo "==> Changing technicians stored as pending/inactive to active, for app versions already on phones"
+	$(MAKE) migrate-status
+
+## PRODUCTION: one-time data fix for removing approval and deactivation (also run by deploy-prod, after the deploy):
+## technicians stored as `pending` or `inactive` become `active`, so app versions already on phones (which only let in
+## exactly `active`) treat them as current apps do. Safe to run again. functions/scripts/migrate-technician-status.ts
+migrate-status:
+	cd functions && $(SETTINGS_ENV) npm run --silent migrate-status
+
+## The same against the running local backend, to see what deploy-prod will do to the copied production data.
+migrate-status-local:
+	cd functions && FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=$(PROD_PROJECT) npm run --silent migrate-status
 
 ## Create the admin in the RUNNING local emulators (one time; it's then saved in emulator-data/).
 ## Usage: make admin ADMIN_EMAIL=agrisahay@gmail.com ADMIN_PASSWORD='...' [ADMIN_NAME=Admin]

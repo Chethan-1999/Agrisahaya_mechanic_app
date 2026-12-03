@@ -15,3 +15,5 @@ export {
 export { checkPinStatus, setPin, verifyPin } from './pinFunctions';
 export { completeSignup } from './signupFunctions';
 export { adminUpdateProfile, revokeOtherSessions, updateDeviceInfo, updateOwnProfile } from './technicianFunctions';
+// Only for app versions already installed on phones; see legacyFunctions.ts before removing.
+export { reapplySignup, reviewSignup, setTechnicianStatus } from './legacyFunctions';
