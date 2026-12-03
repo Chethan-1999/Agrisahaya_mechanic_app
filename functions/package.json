@@ -13,9 +13,14 @@
     "logs": "cd .. && docker compose logs --follow --tail=100 backend",
     "create-admin": "tsx scripts/create-admin.ts",
     "otp-bypass": "tsx scripts/otp-bypass.ts",
-    "settings": "tsx scripts/settings.ts"
+    "settings": "tsx scripts/settings.ts",
+    "prod-data": "tsx scripts/pull-prod-data.ts",
+    "migrate-status": "tsx scripts/migrate-technician-status.ts",
+    "test": "tsx --test test/pin.test.ts test/pinRouting.test.ts",
+    "test:integration": "tsx --test --test-concurrency=1 test/pinFunctions.integration.test.ts"
   },
   "dependencies": {
+    "@node-rs/argon2": "2.2.2",
     "firebase-admin": "^12.6.0",
     "firebase-functions": "^5.1.1"
   },

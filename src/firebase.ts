@@ -1,6 +1,6 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore, initializeFirestore } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 
 const env = import.meta.env;
@@ -36,15 +36,27 @@ const firebaseConfig = {
 };
 export const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(firebaseApp);
-export const db = getFirestore(firebaseApp);
-// Must match the region in functions/src/lib/firebaseAdmin.ts (next to Firestore, asia-south1).
-export const functions = getFunctions(firebaseApp, 'asia-south1');
 
-// Baked in at build time by `npm run dev:local` (see scripts/local-dev.mjs) so a
-// device on the same network hits this laptop's Firebase Emulator Suite instead
-// of production Firebase. Unset in every normal build, so production is unaffected.
+// Baked in at build time by `npm run dev:local` (see scripts/local-dev.mjs) so a device hits this laptop's Firebase
+// Emulator Suite instead of production Firebase. Unset in every normal build, so production is unaffected. Either a
+// bare host (LAN IP, 10.0.2.2, localhost: each emulator on its own port over plain HTTP) or an https:// tunnel URL
+// (ngrok): one HTTPS address in front of docker/tunnel-router.cjs, which sends each request to the right emulator.
 const emulatorHost = import.meta.env.VITE_FIREBASE_EMULATOR_HOST;
-if (emulatorHost) {
+const tunnelUrl = emulatorHost?.startsWith('https://') ? emulatorHost.replace(/\/+$/, '') : null;
+
+// The connect*Emulator helpers for Firestore and Functions only use HTTPS on Google Cloud Workstations hosts, so
+// through a tunnel they are pointed at it as a custom HTTPS endpoint instead.
+export const db = tunnelUrl ? initializeFirestore(firebaseApp, { host: new URL(tunnelUrl).host, ssl: true }) : getFirestore(firebaseApp);
+// Must match the region in functions/src/lib/firebaseAdmin.ts (next to Firestore, asia-south1). Through a tunnel the
+// "region" is a custom domain: the Functions emulator's own /<project>/<region>/<name> path.
+export const functions = getFunctions(
+  firebaseApp,
+  tunnelUrl ? `${tunnelUrl}/${firebaseConfig.projectId}/asia-south1` : 'asia-south1',
+);
+
+if (tunnelUrl) {
+  connectAuthEmulator(auth, tunnelUrl, { disableWarnings: true });
+} else if (emulatorHost) {
   connectAuthEmulator(auth, `http://${emulatorHost}:9099`, { disableWarnings: true });
   connectFirestoreEmulator(db, emulatorHost, 8080);
   connectFunctionsEmulator(functions, emulatorHost, 5001);

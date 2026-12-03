@@ -22,6 +22,7 @@ services:
       - "5001:5001" # Functions
       - "8080:8080" # Firestore
       - "9099:9099" # Auth
+      - "8100:8100" # All three emulators behind one port, for a tunnel (docker/tunnel-router.cjs, `ngrok http 8100`)
     volumes:
       - .:/workspace
       # Linux-built dependencies kept apart from the Mac's functions/node_modules.

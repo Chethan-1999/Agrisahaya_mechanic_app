@@ -1,136 +1,16 @@
 import { applicationDefault } from 'firebase-admin/app';
-import { FieldValue, type DocumentData } from 'firebase-admin/firestore';
+import { type DocumentData } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 
 import { requireAdmin, requireUid } from './lib/authz';
-import { requireDoc } from './lib/docHelpers';
 import { auth, db } from './lib/firebaseAdmin';
-import { historyEntry } from './lib/jobHistory';
-import { jobRef } from './lib/jobs';
-import { applyStatsDelta } from './lib/jobStats';
-import { isHeld, statusStamp } from './lib/jobStatus';
-import * as notify from './lib/notifications';
 import { onCall } from './lib/onCall';
 import { currentProfileVersion, recordProfileEdit } from './lib/profileEdits';
-import { pushToTechnician } from './lib/push';
-import { optionalTrimmed, requireString } from './lib/request';
+import { requireString } from './lib/request';
 import { getSettings } from './lib/settings';
-import { SMS_SECRETS, sendSms } from './lib/sms';
 import { technicianRef } from './lib/technicians';
+import { needsSignup } from './shared/technicianStatus';
 import { parseProfileUpdates, requireValidProfile, type ProfileField, type ProfileInput } from './lib/validation';
-
-/** Admin approves or rejects a pending technician. This is the activation gate. */
-export const reviewSignup = onCall(async (request) => {
-  const adminUid = await requireAdmin(request);
-  const technicianId = requireString(request.data, 'technicianId', 'technicianId and a valid decision are required.');
-  const { decision, paymentVerified, reason } = request.data;
-
-  if (decision !== 'approve' && decision !== 'reject') {
-    throw new HttpsError('invalid-argument', 'technicianId and a valid decision are required.');
-  }
-
-  const ref = technicianRef(technicianId);
-  const snap = await requireDoc(ref, 'Mechanic not found.');
-
-  if (snap.data()?.status !== 'pending') {
-    throw new HttpsError('failed-precondition', 'This mechanic has already been reviewed.');
-  }
-
-  const now = new Date().toISOString();
-  const approved = decision === 'approve';
-  const rejectionReason = approved ? null : optionalTrimmed(reason)?.slice(0, 300) ?? null;
-
-  await ref.update({
-    status: approved ? 'active' : 'rejected',
-    paymentVerified: typeof paymentVerified === 'boolean' ? paymentVerified : (snap.data()?.paymentVerified ?? false),
-    ...(approved ? { approvedBy: adminUid } : {}),
-    reviewedBy: adminUid,
-    reviewedAt: now,
-    rejectionReason,
-    // Every decision is kept, so a technician who is rejected and re-applies several times leaves a full trail.
-    reviewHistory: FieldValue.arrayUnion({ decision, by: adminUid, at: now, reason: rejectionReason }),
-    updatedAt: now,
-  });
-
-  if (!approved) return { status: 'ok', sms: null };
-
-  await pushToTechnician(technicianId, notify.accountActivated());
-  // Best-effort like the push: a failed SMS never undoes the approval. Its outcome goes back to the admin, who can
-  // restart the gateway or send it from their own phone.
-  const { supportPhoneNumber } = await getSettings();
-  const sms = await sendSms(String(snap.data()?.phoneNumber), notify.accountActivatedSms(String(snap.data()?.fullName ?? ''), supportPhoneNumber));
-
-  return { status: 'ok', sms };
-}, { secrets: SMS_SECRETS });
-
-/** Admin toggles an already-reviewed technician between active and inactive. */
-export const setTechnicianStatus = onCall(async (request) => {
-  const adminUid = await requireAdmin(request);
-  const message = 'technicianId and a valid status ("active" or "inactive") are required.';
-  const technicianId = requireString(request.data, 'technicianId', message);
-  const { status } = request.data;
-  const allowed = ['active', 'inactive'];
-
-  if (!allowed.includes(status)) {
-    throw new HttpsError('invalid-argument', message);
-  }
-
-  const ref = technicianRef(technicianId);
-  const snap = await requireDoc(ref, 'Mechanic not found.');
-
-  if (!allowed.includes(snap.data()?.status)) {
-    throw new HttpsError(
-      'failed-precondition',
-      'Only an already-approved mechanic can be toggled this way — use reviewSignup for a pending one.',
-    );
-  }
-
-  // Deactivating takes back every job the technician still holds, in the same transaction as the status change.
-  const heldJobIds = status === 'inactive'
-    ? (await db.collection('jobs').where('technicianId', '==', technicianId).get()).docs
-        .filter((doc) => !doc.data().deleted && isHeld(doc.data().status))
-        .map((doc) => doc.id)
-    : [];
-
-  const released = await db.runTransaction(async (tx) => {
-    const technician = await tx.get(ref);
-    const jobs = await Promise.all(heldJobIds.map((id) => tx.get(jobRef(id))));
-    // Re-check inside the transaction: the job may have been declined, completed or moved since the query ran.
-    const stillHeld = jobs.filter((job) => {
-      const data = job.data();
-      return data && !data.deleted && data.technicianId === technicianId && isHeld(data.status);
-    });
-    const now = new Date().toISOString();
-
-    for (const job of stillHeld) {
-      tx.update(job.ref, {
-        status: 'open',
-        technicianId: null,
-        acceptedAt: null,
-        needsReassignment: true,
-        releasedFrom: technicianId,
-        releasedAt: now,
-        ...statusStamp(adminUid, 'admin'),
-        history: FieldValue.arrayUnion(
-          historyEntry('release', adminUid, { technicianId, reason: 'technician-deactivated', fromStatus: job.data()?.status }),
-        ),
-      });
-    }
-
-    tx.update(ref, {
-      status,
-      approvedBy: adminUid,
-      updatedAt: now,
-      ...(stillHeld.length ? { jobStats: applyStatsDelta(technician.data()?.jobStats, { pending: -stillHeld.length }) } : {}),
-    });
-
-    return stillHeld.length;
-  });
-
-  if (released > 0) await pushToTechnician(technicianId, notify.jobsReleased(released));
-
-  return { status: 'ok', released };
-});
 
 /** Self-service: a signed-in technician registers/refreshes their push token. */
 export const updateDeviceInfo = onCall(async (request) => {
@@ -248,16 +128,16 @@ export const adminUpdateProfile = onCall(async (request) => {
 /**
  * Technician edits their own profile fields — the same fields an admin can, nothing more (see parseProfileUpdates).
  * The target is always the caller's own record: the uid comes from the verified ID token, never from request.data, so
- * one technician can't write another's profile. Only an active technician can edit; pending/rejected ones change their
- * details through reapplySignup, and a deactivated one can't at all.
+ * one technician can't write another's profile. A record left `rejected` by the old approval step is completed by
+ * signing up again (completeSignup), not edited here.
  */
 export const updateOwnProfile = onCall(async (request) => {
   const uid = requireUid(request);
   const updates = parseProfileUpdates(request.data?.profile);
 
   return applyProfileEdit(uid, updates, 'technician', uid, (technician) => {
-    if (technician.status !== 'active') {
-      throw new HttpsError('permission-denied', 'Only an active mechanic can edit their profile.');
+    if (needsSignup(technician.status)) {
+      throw new HttpsError('permission-denied', 'Please complete sign up first.');
     }
   });
 });

@@ -1,6 +1,6 @@
 .PHONY: web sync icons icons-admin apk local-phone local-apks prod-apks prod-aabs upload-key deploy-prod admin admin-prod emulator emulator-reset wait-emulator doctor install launch run local stop-emulator logs clean \
 	sync-admin apk-admin install-admin launch-admin run-admin logs-admin clean-admin local-phone-admin local-admin \
-	settings-show settings-set settings-seed settings-pull call sms-test \
+	settings-show settings-set settings-seed settings-pull data-pull migrate-status migrate-status-local call sms-test \
 	backend-up backend-down backend-restart backend-reset logs-functions logs-functions-prod
 
 # Override any of these on the command line, e.g. `make run AVD_NAME=Pixel_7`
@@ -177,14 +177,16 @@ local-phone:
 local-phone-admin:
 	npm run dev:local -- --app admin --phone-apk mechanic
 
-## LOCAL, production-like: pull the PRODUCTION business settings into .env.pulled (settings-pull), then build two
-## phone APKs — mechanic (dist/agrisahaya-local-*.apk) and admin (dist/agrisahaya-admin-local-*.apk) — against the
-## Docker backend on THIS laptop, which it (re)starts with those settings and follows the logs of. Test new features
-## here without touching production data. Phone must share the laptop's network; rebuild if its IP changes.
+## LOCAL, production-like: pull the PRODUCTION business settings into .env.pulled (settings-pull) and a copy of the
+## PRODUCTION data (data-pull), then build two phone APKs — mechanic (dist/agrisahaya-local-*.apk) and admin
+## (dist/agrisahaya-admin-local-*.apk) — against the Docker backend on THIS laptop (Auth, Firestore and Functions
+## emulators), which it (re)starts with those settings, loads the copied data into, and follows the logs of.
+## Production is only read, never written. Phone must share the laptop's network; rebuild if its IP changes.
 ## Change a value later: edit .env.pulled (or re-pull), then `make backend-restart` — no APK rebuild needed.
-## SKIP_PULL=1 keeps the existing .env.pulled (e.g. offline, or no service account key).
+## Every run REPLACES the local emulator data with a fresh production copy. SKIP_PULL=1 skips both pulls and keeps the
+## current local data and .env.pulled (e.g. offline, no service account key, or to keep local test changes).
 local-apks:
-	@if [ -n "$(SKIP_PULL)" ]; then echo "SKIP_PULL set — keeping the current .env.pulled"; else $(MAKE) settings-pull; fi
+	@if [ -n "$(SKIP_PULL)" ]; then echo "SKIP_PULL set — keeping the current .env.pulled and local data"; else $(MAKE) settings-pull data-pull; fi
 	npm run dev:local -- --apk --phone-apk admin
 
 ## PRODUCTION: build two phone APKs — mechanic (dist/agrisahaya-prod-*.apk) and admin
@@ -216,6 +218,18 @@ deploy-prod:
 	@echo "==> Deploying backend to Firebase project '$(PROD_PROJECT)' (from .env)"
 	cd functions && npm install && npm run build
 	npx firebase-tools deploy --only functions,firestore --project $(PROD_PROJECT)
+	@echo "==> Changing technicians stored as pending/inactive to active, for app versions already on phones"
+	$(MAKE) migrate-status
+
+## PRODUCTION: one-time data fix for removing approval and deactivation (also run by deploy-prod, after the deploy):
+## technicians stored as `pending` or `inactive` become `active`, so app versions already on phones (which only let in
+## exactly `active`) treat them as current apps do. Safe to run again. functions/scripts/migrate-technician-status.ts
+migrate-status:
+	cd functions && $(SETTINGS_ENV) npm run --silent migrate-status
+
+## The same against the running local backend, to see what deploy-prod will do to the copied production data.
+migrate-status-local:
+	cd functions && FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=$(PROD_PROJECT) npm run --silent migrate-status
 
 ## Create the admin in the RUNNING local emulators (one time; it's then saved in emulator-data/).
 ## Usage: make admin ADMIN_EMAIL=agrisahay@gmail.com ADMIN_PASSWORD='...' [ADMIN_NAME=Admin]
@@ -281,6 +295,14 @@ settings-seed:
 ## Go back to plain .env settings locally: delete .env.pulled, then make backend-restart.
 settings-pull:
 	cd functions && $(SETTINGS_ENV) npm run --silent settings -- pull
+
+## Copy the PRODUCTION Firestore data and Auth accounts (uid, phone, email; no passwords or PINs) into
+## .prod-data/snapshot.json (gitignored) — functions/scripts/pull-prod-data.ts. Production is only read. The local
+## backend loads it on its next start (make backend-restart, or make local-apks), REPLACING the local emulator data.
+## Left out: pins, rateLimits and push tokens. Locally, admins sign in with LOCAL_ADMIN_PASSWORD (.env; default
+## agrisahaya-local) and technicians set a new PIN through Forgot PIN (the OTP is in the emulator UI).
+data-pull:
+	cd functions && $(SETTINGS_ENV) npm run --silent prod-data
 
 ## Launch the installed app (mechanic app)
 launch:

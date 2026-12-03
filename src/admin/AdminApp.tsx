@@ -10,7 +10,7 @@ import { useLoadingState } from '../hooks/useLoadingState';
 import { logoutAdmin, registerAdminDevice } from '../services/adminAuth';
 import { listAllFarmerSubscriptions, withFarmerSubscription } from '../services/farmerSubscriptions';
 import { listAllJobs, visibleJobs, withJob } from '../services/jobs';
-import { listMechanics, reviewSignup, setTechnicianStatus } from '../services/mechanics';
+import { listMechanics } from '../services/mechanics';
 import { initNotifications } from '../services/notifications';
 import type { AdminProfile, FarmerSubscription, Job, Mechanic } from '../types';
 import { withTimeout } from '../utils/withTimeout';
@@ -25,7 +25,6 @@ import { AdminShell } from './screens/AdminShell';
 import { DetailPage } from './screens/DetailPage';
 import { EditMechanic } from './screens/EditMechanic';
 import { MechanicsTable } from './screens/MechanicsTable';
-import { smsFallbackDialog } from './smsOutcome';
 
 export type AdminPage =
   | 'adminLogin'
@@ -164,7 +163,7 @@ export default function AdminApp() {
     await withLoading(async () => setFarmerSubscriptions(await listAllFarmerSubscriptions()));
   }
 
-  // Assign jobs needs both: a mechanic approved since this session loaded (e.g. on another device) must show up
+  // Assign jobs needs both: a mechanic who signed up since this session loaded (e.g. on another device) must show up
   // in the "Assign mechanic" dropdown, not as "Unknown", without restarting the app.
   async function loadJobsAndMechanics() {
     await withLoading(async () => {
@@ -205,7 +204,6 @@ export default function AdminApp() {
     });
   }
 
-  const pendingMechanics = mechanics.filter((mechanic) => mechanic.status === 'pending').length;
   const pendingFarmerRequests = farmerSubscriptions.filter((request) => request.status === 'pending').length;
   const approvedFarmerSubscriptions = farmerSubscriptions.filter((request) => request.status === 'approved').length;
 
@@ -251,59 +249,16 @@ export default function AdminApp() {
       {session && page.startsWith('admin') && page !== 'adminLogin' && (
         <AdminShell activePage={page} onLogout={logout} onNavigate={setPage}>
           {page === 'adminDashboard' && (
-            <AdminDashboard approvedFarmerSubscriptions={approvedFarmerSubscriptions} jobs={visibleJobs(jobs)} mechanics={mechanics} pending={pendingMechanics} pendingFarmerRequests={pendingFarmerRequests} total={mechanics.length} />
+            <AdminDashboard approvedFarmerSubscriptions={approvedFarmerSubscriptions} jobs={visibleJobs(jobs)} mechanics={mechanics} pendingFarmerRequests={pendingFarmerRequests} total={mechanics.length} />
           )}
           {page === 'adminMechanics' && (
             <MechanicsTable
               mechanics={mechanics}
-              onApprove={(mechanic) => {
-                void withLoading(async () => {
-                  const sms = await reviewSignup(mechanic.id, 'approve');
-                  setToast({ kind: 'success', text: `${mechanic.fullName} approved.` });
-                  setConfirmDialog(smsFallbackDialog(sms, mechanic.fullName));
-                  setMechanics(await listMechanics());
-                });
-              }}
               onEdit={(mechanic) => {
                 setSelectedMechanic(mechanic);
                 setPage('adminEdit');
               }}
-              onReject={(mechanic) => setConfirmDialog({
-                title: 'Reject signup?',
-                message: `${mechanic.fullName}'s signup will be rejected. They can correct their details and apply again.`,
-                confirmLabel: 'Reject',
-                kind: 'danger',
-                inputLabel: 'Reason (optional, shown to the mechanic)',
-                onConfirm: (reason) => {
-                  void withLoading(async () => {
-                    await reviewSignup(mechanic.id, 'reject', undefined, reason);
-                    setToast({ kind: 'success', text: `${mechanic.fullName} rejected.` });
-                    setMechanics(await listMechanics());
-                  });
-                },
-              })}
               onRefresh={loadMechanics}
-              onToggleStatus={(mechanic) => {
-                const next = mechanic.status === 'active' ? 'inactive' : 'active';
-                const toggle = () => {
-                  void withLoading(async () => {
-                    await setTechnicianStatus(mechanic.id, next);
-                    setToast({ kind: 'success', text: `${mechanic.fullName} is now ${next}.` });
-                    setMechanics(await listMechanics());
-                  });
-                };
-                if (next === 'active') {
-                  toggle();
-                  return;
-                }
-                setConfirmDialog({
-                  title: 'Deactivate mechanic?',
-                  message: `${mechanic.fullName} will lose access until reactivated. Any jobs they hold are taken back and marked for reassignment.`,
-                  confirmLabel: 'Deactivate',
-                  kind: 'danger',
-                  onConfirm: toggle,
-                });
-              }}
               onView={(mechanic) => {
                 setSelectedMechanic(mechanic);
                 setPage('adminDetails');

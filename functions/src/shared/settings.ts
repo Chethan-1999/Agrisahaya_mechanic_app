@@ -25,6 +25,22 @@ export const SETTINGS = {
     kind: 'int', default: 5, min: 1, max: 20,
     description: 'Wrong codes allowed before the technician must request a new one.',
   },
+  pinMaxWrongAttempts: {
+    kind: 'int', default: 5, min: 1, max: 20,
+    description: 'Wrong PINs allowed before the account is locked for a while.',
+  },
+  pinLockMinutes: {
+    kind: 'int', default: 15, min: 1, max: 1440,
+    description: 'First PIN lock length. Each further lock doubles it, until a successful login or Forgot PIN resets it.',
+  },
+  pinMaxLockHours: {
+    kind: 'int', default: 24, min: 1, max: 720,
+    description: 'Longest a PIN lock can grow to.',
+  },
+  pinRequestsPerHourPerIp: {
+    kind: 'int', default: 100, min: 10, max: 10000,
+    description: 'PIN checks, logins and new accounts one network address may attempt per hour (mobile networks share addresses, so keep this generous).',
+  },
   technicianMinAge: {
     kind: 'int', default: 18, min: 14, max: 99,
     description: 'Youngest age a technician can register with.',

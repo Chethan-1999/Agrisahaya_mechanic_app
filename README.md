@@ -1,11 +1,11 @@
 # AgriSahaya — Technician App
 
 A pilot-scale (100–200 users) app for onboarding and managing agricultural-equipment
-repair technicians: technicians sign up, get approved, and work jobs assigned by an
-admin; admins review signups, manage the technician roster, and run the job board.
+repair technicians: technicians sign up (active straight away, no approval step) and
+work jobs assigned by an admin; admins manage the technician roster and run the job board.
 
 This is two separate apps built from one repo: the **mechanic app** (technician
-phone-OTP login, jobs, community, profile) and the **admin app** (email/password
+phone + PIN login, jobs, community, profile) and the **admin app** (email/password
 login, dashboard, roster, job assignment). Each has its own login screen, its own
 persisted session (signed in until an explicit logout), its own web entry point, and
 its own native Android build — see [Repo layout](#repo-layout) below.
@@ -18,9 +18,10 @@ Design doc: [AgriSahaya Blueprint](https://claude.ai/code/artifact/698b31fa-d794
 - React + TypeScript, built with Vite
 - [Capacitor](https://capacitorjs.com/) wraps each app (mechanic, admin) as its own
   native Android app — two separate `appId`s, two separate native projects
-- Firebase Authentication — phone OTP for technicians, email/password for admins
+- Firebase Authentication — phone + 4-digit PIN for technicians (a custom token from
+  `verifyPin`; phone OTP only for Forgot PIN), email/password for admins
 - Cloud Firestore — read-only from the client; every write goes through a Cloud Function
-- Cloud Functions (v2) — owns all business logic (signup approval, job lifecycle,
+- Cloud Functions (v2) — owns all business logic (PINs, signup, job lifecycle,
   profile edits and their version history); Firestore rules only gate reads
 - Firebase Cloud Messaging — job/notification pushes to the Android app
 - Firebase Emulator Suite — local Auth/Firestore/Functions for development, no
@@ -255,7 +256,13 @@ builds a mechanic phone APK (`dist/agrisahaya-local-*.apk`) in one run.
 project in `.env`) — mechanic (`dist/agrisahaya-prod-*.apk`) and admin
 (`dist/agrisahaya-admin-prod-*.apk`) — with nothing run in the AVD and no
 emulators started. It doesn't deploy; `make deploy-prod` deploys Cloud
-Functions + Firestore rules/indexes. The mechanic APK uses real SMS OTP, so the
+Functions + Firestore rules/indexes, then runs `make migrate-status`. That
+one-time data fix changes technicians stored as `pending` or `inactive` to
+`active`. App versions already on phones only let a technician in when the
+status is exactly `active`, and the callables they still use (`reapplySignup`,
+`reviewSignup`, `setTechnicianStatus`) stay deployed in
+`functions/src/legacyFunctions.ts`. `make migrate-status-local` runs the same
+fix on the local backend. The mechanic APK uses real SMS OTP, so the
 debug keystore's SHA fingerprints must be registered on the Firebase Android app.
 
 `make prod-aabs` builds the Google Play bundles of both apps against production:
@@ -318,6 +325,41 @@ This works only in the emulator: `lib/onCall.ts` ignores the header unless
 `FUNCTIONS_EMULATOR=true` (set only by the emulator), and `functions/.env.local`
 is never deployed.
 
+### Technician sign-in: phone + PIN
+
+Technicians sign in with their mobile number and a 4-digit PIN; the callables are in
+`functions/src/pinFunctions.ts`, the screen is `src/mechanic/screens/MechanicAuth.tsx`.
+
+- **Login**: `verifyPin` checks the PIN and returns a Firebase custom token for the
+  phone's existing Auth user (same uid), which the app passes to `signInWithCustomToken`.
+- **Sign Up**: phone + PIN twice, no OTP (`setPin` with `mode: 'new'`, allowed only
+  while the number has no account), then the profile form (`completeSignup`). The
+  account is `active` at once. Sign-up does not prove the number belongs to the
+  person; its real owner can take the account back with Forgot PIN.
+- **Forgot PIN**: the phone OTP below, then `setPin` with `mode: 'reset'`, which
+  requires a phone sign-in from the last 10 minutes. It clears any lock and calls
+  `revokeRefreshTokens`, so other phones are signed out (within about an hour, when
+  their current ID token expires).
+- **Accounts from before PINs** (`checkPinStatus` → `PIN_NOT_SET`): typing the number
+  on Login opens Forgot PIN by itself. Phones already signed in are unaffected.
+- **Storage**: argon2id hashes in `pins/{uid}`, which `firestore.rules` denies to
+  every client. Any 4 digits are accepted, easy ones like `1234` included (fingerprint sign-in is planned).
+- **Lockout**: `pinMaxWrongAttempts` wrong PINs lock the account for `pinLockMinutes`;
+  each further lock doubles, up to `pinMaxLockHours`. A successful login or Forgot PIN
+  resets it.
+- **Per-network limit**: `checkPinStatus`, `verifyPin` and new sign-ups are limited to
+  `pinRequestsPerHourPerIp` per hour per network address (stored hashed in
+  `rateLimits`). Set a Firestore TTL policy on `rateLimits.expireAt` so old windows
+  are deleted: `gcloud firestore fields ttls update expireAt --collection-group=rateLimits --enable-ttl`.
+
+Old `technicians` records keep their `status`: `pending` works exactly like
+`active`, and `rejected` (from the removed approval step) counts as no account, so
+that technician signs up again and the record becomes `active`
+(`functions/src/shared/technicianStatus.ts`).
+
+Tests: `npm --prefix functions test` (unit), and with the backend running,
+`npm --prefix functions run test:integration` (callables against the emulators).
+
 ### Local vs. production OTP
 
 `src/services/otp/` picks between two interchangeable providers, controlled by
@@ -368,6 +410,29 @@ not code. The full list, with defaults and allowed ranges, is
   first, then builds mechanic + admin phone APKs against the local backend and
   starts it (`SKIP_PULL=1` keeps the current file). Delete `.env.pulled` and run
   `make backend-restart` to go back to plain `.env` values.
+- **Local, with a copy of production's data:** `make data-pull` reads every
+  production Firestore collection and the Auth accounts (uid, phone, email — no
+  passwords) into `.prod-data/snapshot.json` (gitignored; it holds personal data,
+  so keep it on your machine). Production is only read. The local backend loads a
+  new snapshot on its next start, **replacing** the local emulator data, and
+  renames it to `snapshot.applied.json` so later restarts keep local changes.
+  `make local-apks` runs it on every run, after `settings-pull` (`SKIP_PULL=1`
+  skips both). Left out: `pins`, `rateLimits` and every push token, so local
+  functions can't push to real phones. Locally, admins sign in with
+  `LOCAL_ADMIN_PASSWORD` from `.env` (default `agrisahaya-local`); technicians go
+  through Forgot PIN and read the OTP in the emulator UI (http://localhost:4000/auth).
+  The emulator ports are open to your network so phones can reach them, so anyone
+  on the same Wi-Fi can read this data; use a network you trust.
+- **Phones on any network (tunnel):** the backend also serves all three
+  emulators on one port, 8100 (`docker/tunnel-router.cjs`). Run `ngrok http 8100`
+  in another terminal before `make local-apks`; the script finds the tunnel
+  through ngrok's local API (or set `TUNNEL_URL=https://...`) and builds the phone
+  APKs against it instead of the LAN IP. Rebuild if the tunnel URL changes. The
+  tunnel makes the local data reachable by anyone who has the URL.
+- **Real SMS locally:** set `SMS_PROVIDER=sms-gate` in `functions/.env.local` and
+  the gateway credentials in `functions/.secret.local`, then `make backend-restart`.
+  With a production data copy loaded, local actions text the **real** technicians
+  and farmers in it.
 - **Production:** the Firestore document `config/app`. Change it from the
   command line (needs `functions/.env.scripts`), not from the admin app:
 
@@ -382,8 +447,7 @@ not code. The full list, with defaults and allowed ranges, is
 
 ### SMS gateway
 
-Server SMS (a technician's account approval, a farmer's subscription
-confirmation) goes through `sendSms` in `functions/src/lib/sms.ts`, which picks
+Server SMS (a farmer's subscription confirmation) goes through `sendSms` in `functions/src/lib/sms.ts`, which picks
 a provider with the `SMS_PROVIDER` env var:
 
 - `none` (the default): nothing is sent. The send is logged, and the admin app
@@ -443,8 +507,7 @@ went through the gateway or the admin's own phone, and which admin sent it and
 when. If it didn't go out, every admin gets a push. The card stays highlighted
 and shows the problem until the SMS is sent. Its **Send SMS from my phone**
 button opens Messages with the text filled in, then asks the admin to confirm it
-was sent. A technician-approval SMS that fails shows the same problem in a
-dialog with **Open Messages**. If the gateway phone was only offline, the relay
+was sent. If the gateway phone was only offline, the relay
 still holds the message and sends it when the phone reconnects. The gateway phone has to stay on, online and running the app,
 and the SIM plan's SMS allowance limits how many can go out (many Indian
 prepaid plans allow about 100 a day). Message text passes through the public
@@ -472,7 +535,7 @@ private key.
 ## User guide
 
 For how the app works from a technician's or admin's point of view — signup,
-approval, jobs, notifications, profile changes — see [USER_GUIDE.md](USER_GUIDE.md).
+login, jobs, notifications, profile changes — see [USER_GUIDE.md](USER_GUIDE.md).
 
 ## Known gaps
 
@@ -481,8 +544,9 @@ approval, jobs, notifications, profile changes — see [USER_GUIDE.md](USER_GUID
   at the top of `src/services/notifications.ts`. Silently dismissing a
   notification when its job is cancelled/reassigned is only half built: the app
   handles a `dismiss` push, but no function sends one.
-- There is no PIN and no biometric app-lock — a technician signs in with
-  phone-OTP only, and a persisted session opens the app directly. "Only one
+- There is no biometric app-lock, and the PIN is asked only at login: a persisted
+  session opens the app directly. A 4-digit PIN has only 10,000 values; the lockout
+  and per-network limit slow guessing but don't make it impossible. "Only one
   phone at a time" is enforced best-effort via refresh-token revocation
   (`revokeOtherSessions` in `functions/src/technicianFunctions.ts`): an old
   device's already-issued session can keep working for up to ~1hr after a new

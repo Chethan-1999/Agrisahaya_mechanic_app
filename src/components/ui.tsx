@@ -74,6 +74,14 @@ export function Input({ autoComplete, disabled, error, inputMode, label, maxLeng
   return <label className="field"><span>{label}</span><input autoComplete={autoComplete} className={error ? 'invalid' : ''} disabled={disabled} inputMode={inputMode} maxLength={maxLength} name={name} onChange={(event) => onChange(event.target.value)} pattern={pattern} type={type} value={value} />{error && <small>{error}</small>}</label>;
 }
 
+/**
+ * 4-digit PIN entry: the same `.field` as Input, with the phone's number keypad and large, spaced digits so it's easy
+ * to see how many have been typed. Non-digits are dropped as they're typed.
+ */
+export function PinInput({ autoComplete, error, label, onChange, value }: { autoComplete: 'current-password' | 'new-password'; error?: string; label: string; onChange: (value: string) => void; value: string }) {
+  return <label className="field pin-field"><span>{label}</span><input autoComplete={autoComplete} className={error ? 'pin-input invalid' : 'pin-input'} inputMode="numeric" maxLength={4} onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 4))} pattern="[0-9]*" placeholder="••••" type="password" value={value} />{error && <small>{error}</small>}</label>;
+}
+
 export function Textarea({ error, label, onChange, value }: { error?: string; label: string; onChange: (value: string) => void; value: string }) {
   return <label className="field"><span>{label}</span><textarea className={error ? 'invalid' : ''} onChange={(event) => onChange(event.target.value)} rows={3} value={value} />{error && <small>{error}</small>}</label>;
 }

@@ -2,7 +2,7 @@ import { collection, doc, getDoc, getDocs, orderBy, query, where } from 'firebas
 import { httpsCallable } from 'firebase/functions';
 
 import { db, functions } from '../firebase';
-import type { Mechanic, MechanicForm, MechanicStatus, ProfileEdit, SmsOutcome } from '../types';
+import type { Mechanic, MechanicForm, MechanicStatus, ProfileEdit } from '../types';
 
 const collectionName = 'technicians';
 
@@ -81,24 +81,6 @@ export async function updateOwnProfile(profile: ProfileUpdate) {
   return (await updateOwnProfileFn({ profile })).data;
 }
 
-const reviewSignupFn = httpsCallable<
-  { technicianId: string; decision: 'approve' | 'reject'; paymentVerified?: boolean; reason?: string },
-  { status: 'ok'; sms: SmsOutcome | null }
->(functions, 'reviewSignup');
-
-const setTechnicianStatusFn = httpsCallable<
-  { technicianId: string; status: 'active' | 'inactive' },
-  { status: 'ok' }
->(functions, 'setTechnicianStatus');
-
-/** Returns how the approval SMS went (null when rejecting). */
-export async function reviewSignup(technicianId: string, decision: 'approve' | 'reject', paymentVerified?: boolean, reason?: string) {
-  return (await reviewSignupFn({ technicianId, decision, paymentVerified, reason })).data.sms;
-}
-
-export async function setTechnicianStatus(technicianId: string, status: 'active' | 'inactive') {
-  await setTechnicianStatusFn({ technicianId, status });
-}
 
 const updateDeviceInfoFn = httpsCallable<{ fcmToken: string }, { status: 'ok' }>(functions, 'updateDeviceInfo');
 

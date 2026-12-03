@@ -49,7 +49,7 @@
 // bash-only syntax, so nothing here depends on WSL, Git Bash, or GNU Make.
 
 import { spawnSync, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import net from 'node:net';
 import os from 'node:os';
@@ -122,6 +122,22 @@ function run(command, args, extraEnv = {}) {
 // Runs a resolved absolute binary directly (no shell), so paths containing spaces
 // (e.g. "Android Studio.app") never need manual quoting.
 function runBin(binPath, args, opts = {}) {
+  // Node refuses to spawn .bat/.cmd without a shell on Windows (EINVAL, CVE-2024-27980), and going through
+  // cmd.exe would mangle signing passwords containing % " ^ &. So for gradlew.bat, run exactly what it runs:
+  // java -jar gradle/wrapper/gradle-wrapper.jar, with the same JVM options.
+  if (isWindows && path.basename(binPath).toLowerCase() === 'gradlew.bat') {
+    const appHome = path.dirname(binPath);
+    const javaHome = opts.env?.JAVA_HOME || process.env.JAVA_HOME;
+    const javaExe = javaHome ? path.join(javaHome, 'bin', 'java.exe') : 'java';
+    const jvmOpts = [process.env.JAVA_OPTS, process.env.GRADLE_OPTS].filter(Boolean).join(' ').split(/\s+/).filter(Boolean);
+    args = [
+      '-Xmx64m', '-Xms64m', ...jvmOpts,
+      `-Dorg.gradle.appname=gradlew`,
+      '-jar', path.join(appHome, 'gradle', 'wrapper', 'gradle-wrapper.jar'),
+      ...args,
+    ];
+    binPath = javaExe;
+  }
   const result = spawnSync(binPath, args, {
     stdio: 'inherit',
     shell: false,
@@ -294,6 +310,25 @@ function startBackend() {
   log('Starting the local backend in Docker (first run builds the image and takes a few minutes)...');
   const up = spawnSync('docker', ['compose', 'up', '--detach', '--build', '--wait', 'backend'], { cwd: repoRoot, stdio: 'inherit' });
   if (up.status !== 0) fail('The local backend did not start — see the output above, or run `make logs-functions`.');
+  // A freshly started container has already loaded any pending production snapshot (docker/backend.sh); one that was
+  // already running hasn't, so load it now. Does nothing when there's no new snapshot from `make data-pull`.
+  const seed = spawnSync('docker', ['compose', 'exec', '-T', 'backend', 'node', 'docker/seed-prod-data.cjs'], { cwd: repoRoot, stdio: 'inherit' });
+  if (seed.status !== 0) fail('Could not load the production snapshot into the local backend — see the output above.');
+}
+
+// The public HTTPS address of a tunnel to docker/tunnel-router.cjs (port 8100), which puts all three emulators behind
+// one address so a phone on any network can reach this laptop. TUNNEL_URL wins; otherwise a running ngrok agent
+// (`ngrok http 8100`) is asked through its local API. null: no tunnel, phone builds use the LAN IP.
+async function detectTunnelUrl() {
+  if (process.env.TUNNEL_URL) return process.env.TUNNEL_URL.replace(/\/+$/, '');
+  try {
+    const res = await fetch('http://127.0.0.1:4040/api/tunnels', { signal: AbortSignal.timeout(2000) });
+    const { tunnels = [] } = await res.json();
+    const tunnel = tunnels.find((t) => t.public_url?.startsWith('https://') && /(^|:)8100$/.test(String(t.config?.addr ?? '')));
+    return tunnel ? tunnel.public_url.replace(/\/+$/, '') : null;
+  } catch {
+    return null; // no ngrok agent running
+  }
 }
 
 function detectLanIp() {
@@ -329,16 +364,54 @@ function resolveAndroidHome() {
   return found;
 }
 
+// Java versions the Gradle wrapper (8.14.x) can run on. Newer Android Studio bundles Java 25, which it can't
+// ("Unsupported class file major version 69"), so a JDK outside this range is skipped in favour of another one.
+const GRADLE_JAVA_MIN = 17;
+const GRADLE_JAVA_MAX = 24;
+
+// Major version from a JDK's `release` file (JAVA_VERSION="21.0.1"); null when unreadable.
+function javaMajor(home) {
+  try {
+    const match = /JAVA_VERSION="(\d+)/.exec(readFileSync(path.join(home, 'release'), 'utf8'));
+    return match ? Number(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function jdksUnder(dir) {
+  try {
+    return readdirSync(dir).map((name) => path.join(dir, name));
+  } catch {
+    return [];
+  }
+}
+
 function resolveJavaHome() {
-  if (process.env.JAVA_HOME && existsSync(process.env.JAVA_HOME)) return process.env.JAVA_HOME;
-  const guesses = isWindows
-    ? [
-        'C:\\Program Files\\Android\\Android Studio\\jbr',
-        path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Android Studio', 'jbr'),
-      ]
-    : ['/Applications/Android Studio.app/Contents/jbr/Contents/Home'];
-  const found = guesses.find((p) => existsSync(path.join(p, 'bin', isWindows ? 'java.exe' : 'java')));
-  if (found) return found;
+  const javaBin = isWindows ? 'java.exe' : 'java';
+  const candidates = [
+    process.env.JAVA_HOME,
+    ...(isWindows
+      ? [
+          'C:\\Program Files\\Android\\Android Studio\\jbr',
+          path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Android Studio', 'jbr'),
+          ...['Java', 'Eclipse Adoptium', 'Microsoft', 'Zulu', 'Amazon Corretto'].flatMap((d) => jdksUnder(path.join('C:\\Program Files', d))),
+        ]
+      : ['/Applications/Android Studio.app/Contents/jbr/Contents/Home', ...jdksUnder('/Library/Java/JavaVirtualMachines').map((p) => path.join(p, 'Contents', 'Home'))]),
+  ].filter((p) => p && existsSync(path.join(p, 'bin', javaBin)));
+
+  const usable = candidates.find((p) => {
+    const major = javaMajor(p);
+    return major !== null && major >= GRADLE_JAVA_MIN && major <= GRADLE_JAVA_MAX;
+  });
+  if (usable) {
+    if (usable !== candidates[0]) log(`Using Java ${javaMajor(usable)} at ${usable} (${candidates[0]} is Java ${javaMajor(candidates[0]) ?? '?'}, which Gradle can't run on).`);
+    return usable;
+  }
+  if (candidates.length) {
+    log(`No Java ${GRADLE_JAVA_MIN}–${GRADLE_JAVA_MAX} found; trying ${candidates[0]}. If Gradle fails, install JDK 21 and set JAVA_HOME to it.`);
+    return candidates[0];
+  }
   // Fall back to whatever `java` is on PATH (gradle will fail with a clear error if none exists).
   return undefined;
 }
@@ -421,14 +494,16 @@ function assemblePhoneApk(targetApp, gradleEnv) {
 
 // Copies an assembled APK into dist/. Call it only after the last web build of the
 // run — the mechanic vite build empties dist/.
-function savePhoneApk(targetApp, lanIp, stamp) {
+function savePhoneApk(targetApp, phoneHost, stamp) {
   const { apkSource, apkOut } = apkPaths(targetApp, stamp);
   copyFileSync(apkSource, apkOut);
   log(`Phone APK ready: ${apkOut}`);
   log(
-    lanIp
-      ? `It talks to ${lanIp} — the phone must be on the same network as this laptop. Rebuild if the IP changes.`
-      : 'It talks to production Firebase — works on any network.',
+    !phoneHost
+      ? 'It talks to production Firebase — works on any network.'
+      : phoneHost.startsWith('https://')
+      ? `It talks to this laptop through the tunnel ${phoneHost} — works on any network while the tunnel runs. Rebuild if its URL changes.`
+      : `It talks to ${phoneHost} — the phone must be on the same network as this laptop. Rebuild if the IP changes.`,
   );
   return apkOut;
 }
@@ -675,6 +750,9 @@ async function main() {
 
   // --prod never talks to this laptop, so it doesn't need (or require) a LAN IP.
   const lanIp = PROD ? null : detectLanIp();
+  // What phone builds talk to: the tunnel when one is up (any network), else the LAN IP (same Wi-Fi only).
+  const tunnelUrl = PROD ? null : await detectTunnelUrl();
+  const phoneHost = tunnelUrl ?? lanIp;
 
   log(`Targeting the ${app.label} app (${app.appId})${PROD ? ' against PRODUCTION Firebase' : ''}.`);
 
@@ -706,16 +784,23 @@ async function main() {
     .map((line) => line.trim().split(/\s+/)[0])
     .filter(Boolean);
   const hasPhysicalDevice = connectedSerials.some((serial) => !serial.startsWith('emulator-'));
-  const androidFirebaseHost = PROD ? null : PHONE_APK || hasPhysicalDevice ? lanIp : '10.0.2.2';
+  const androidFirebaseHost = PROD ? null : PHONE_APK || hasPhysicalDevice ? phoneHost : '10.0.2.2';
 
   if (!PROD) log(`This laptop's LAN IP: ${lanIp} (used for the browser dev server and any physical device on Wi-Fi).`);
+  if (!PROD) {
+    log(
+      tunnelUrl
+        ? `Tunnel found: ${tunnelUrl} → port 8100. Phone builds use it, so they work on any network.`
+        : 'No tunnel (start `ngrok http 8100`, or set TUNNEL_URL) — phone builds use the LAN IP, same Wi-Fi only.',
+    );
+  }
   log(
     PROD
       ? 'Production mode — every build talks to the Firebase project in .env; no emulators are started.'
       : PHONE_APK
-      ? 'Building a phone APK — using the LAN IP so the phone can reach this laptop over the shared network.'
+      ? `Building a phone APK — using ${tunnelUrl ? 'the tunnel' : 'the LAN IP'} so the phone can reach this laptop.`
       : hasPhysicalDevice
-      ? 'A physical device is connected — building for it with the LAN IP so it can reach this laptop over Wi-Fi.'
+      ? `A physical device is connected — building for it with ${tunnelUrl ? 'the tunnel' : 'the LAN IP'} so it can reach this laptop.`
       : "Targeting the AVD emulator — building with its 10.0.2.2 host alias, since the LAN IP isn't reachable from inside it.",
   );
 
@@ -731,18 +816,18 @@ async function main() {
   // rebuilt below with the AVD's 10.0.2.2 host.
   let extraPhoneApk = null;
   if (phoneApkApp) {
-    log(`Also building a ${phoneApkApp.label} phone APK (--phone-apk)${PROD ? '' : `, using the LAN IP ${lanIp}`}...`);
-    buildAndSync(phoneApkApp, lanIp);
+    log(`Also building a ${phoneApkApp.label} phone APK (--phone-apk)${PROD ? '' : `, using ${phoneHost}`}...`);
+    buildAndSync(phoneApkApp, phoneHost);
     assemblePhoneApk(phoneApkApp, gradleEnv);
   }
 
   buildAndSync(app, androidFirebaseHost);
   // Now that dist/ won't be rebuilt again, the phone APK can be copied into it.
-  if (phoneApkApp) extraPhoneApk = savePhoneApk(phoneApkApp, lanIp, stamp);
+  if (phoneApkApp) extraPhoneApk = savePhoneApk(phoneApkApp, phoneHost, stamp);
 
   if (PHONE_APK) {
     assemblePhoneApk(app, gradleEnv);
-    savePhoneApk(app, lanIp, stamp);
+    savePhoneApk(app, phoneHost, stamp);
   } else {
     log('Checking for a connected Android device/emulator...');
     const hasDevice = connectedSerials.length > 0;
@@ -791,10 +876,10 @@ async function main() {
   await checkWebPortFree();
   startWebDevServer();
 
-  log(`Local backend is up (reachable at ${lanIp}). Its logs follow — Ctrl+C stops everything and saves emulator-data/.`);
+  log(`Local backend is up (reachable at ${lanIp}${tunnelUrl ? ` and ${tunnelUrl}` : ''}). Its logs follow — Ctrl+C stops everything and saves emulator-data/.`);
   log(`Browser:    http://localhost:${WEB_DEV_PORT}   (talks to this same local backend)`);
   log('Emulator UI: http://localhost:4000');
-  if (extraPhoneApk) log(`Phone APK (${phoneApkApp.label}): ${extraPhoneApk} — install it on your phone (same network as ${lanIp}).`);
+  if (extraPhoneApk) log(`Phone APK (${phoneApkApp.label}): ${extraPhoneApk} — install it on your phone (${tunnelUrl ? 'any network while the tunnel runs' : `same network as ${lanIp}`}).`);
 
   const logs = spawn('docker', ['compose', 'logs', '--follow', '--tail=20', 'backend'], { cwd: repoRoot, stdio: 'inherit' });
 

@@ -16,36 +16,36 @@ admin console stays in English.
 
 ### Signing up
 
-1. From the landing screen, choose **Technician Sign Up** (or **Technician
-   Login** — both lead to the same phone-verification screen).
-2. Enter your mobile number and tap **Send OTP**. You'll get a code by SMS.
-   (Only when testing locally against the Firebase emulator does the app show
-   the code directly on screen instead of sending an SMS — see the README's
-   "Local vs. production OTP" section. In the real app it's always a real SMS.)
-3. Enter the code and tap **Verify**.
-4. Fill in your profile: full name, village, district, state, pincode,
-   address, a landmark (optional), age, and years of experience.
-5. Tap **Submit**.
+1. From the landing screen, choose **Technician Sign Up**.
+2. Enter your mobile number, choose a 4-digit PIN, and enter the same PIN again.
+   Any 4 digits work, so pick one you'll remember. Tap **Continue**. No OTP is needed.
+3. Fill in your profile: full name, village, district, state, pincode,
+   address, a landmark (optional), and years of experience.
+4. Tap **Submit**.
 
-Your account now shows **Account pending approval** — you'll be notified in
-the app once an admin verifies your details. If you need help before then, the
-support number shown on screen is tap-to-call.
+Your account is ready straight away: there's no waiting for an admin to approve
+it. If the number already has an account, the app takes you to Login instead.
 
-If an admin rejects the signup or later deactivates the account, this same
-screen shows **Account not approved** or **Account deactivated** instead, with
-the reason and the support number to call. A rejected signup shows an
-**Apply again** button: your details are already filled in (and kept on your
-phone), so fix whatever was wrong and send it again — as many times as you need.
+If your signup was rejected under the old approval process, just sign up again
+with the same number: it becomes your account again, now active.
 
 ### Logging in
 
-There's no separate login step or password to remember. The first time you
-verify your phone number, the app keeps you signed in on that device — closing
-and reopening the app takes you straight to your dashboard (or the pending
-screen, if you're not approved yet) with no prompt. If you ever end up signed
-out (a new device, or app data cleared), verifying your phone number again
-with a fresh OTP code signs you straight back into your existing account — no
-profile form to refill.
+Enter your mobile number and your 4-digit PIN, then tap **Login**. The app keeps
+you signed in on that phone, so reopening it takes you straight to your jobs.
+
+- **Wrong PIN**: the app says how many tries are left. After 5 wrong PINs the
+  account is locked for 15 minutes; each lock after that is twice as long (up to
+  a day). Logging in with the right PIN, or using Forgot PIN, resets this.
+- **Forgot PIN?**: enter your number, tap **Send OTP**, enter the SMS code and tap
+  **Verify**, then choose a new PIN twice and tap **Save PIN**. This also signs
+  out any other phone using your account. (Only when testing locally against the
+  Firebase emulator does the app show the code on screen instead of sending an
+  SMS; see the README's "Local vs. production OTP".)
+- **Account made before PINs existed**: the first time you log in after logging
+  out or reinstalling, the app opens Forgot PIN by itself as soon as you type your
+  number, so you can set a PIN with an OTP. If you're already signed in, nothing
+  changes.
 
 Signing in on a new phone signs you out of any other phone that was signed in
 — only one device can be active on your account at a time.
@@ -112,16 +112,16 @@ The admin console has these sections in the side/top nav:
 
 ### Dashboard
 
-Totals for active, inactive, and pending technicians.
+Total technicians, jobs and farmer subscriptions.
 
 ### Mechanics (technician roster)
 
 A searchable, filterable list of every technician (by district, village,
 status). For each technician you can:
 
-- **Approve** a pending signup. The technician gets a push notification and
-  an SMS saying their account is approved.
-- **Activate / deactivate** an existing technician
+- Every technician can use the app: there's no approval step and no
+  deactivation. New signups are active straight away (you still get a push for
+  each one).
 - **View** full details, including their running job stats (completed,
   cancelled, pending)
 - **Edit** their record directly (as opposed to a technician's own
@@ -145,9 +145,6 @@ status). For each technician you can:
   open or was declined can be assigned directly; a job already held by a
   technician is unlocked with **Edit** and **reassigned** (the new technician
   must accept it again, and the previous one is told it was reassigned).
-- Deactivating a technician takes back every job they hold. Those jobs go back
-  to open with a light-red frame and "reassign" label until you assign them
-  again (they then show as reassigned); the technician is told.
 - Tick **Completed** to assign and close a job in one step, or to close a job
   the technician already holds; the technician is told it was completed.
 - **Cancel job** — available until a job is completed or cancelled. **Only
@@ -181,8 +178,8 @@ Community tab (and receives as a push notification).
 ### Profile history
 
 A mechanic's detail page lists every version of their profile, newest first:
-the signup (v1), then each change — by the mechanic, by an admin, or a re-sent
-signup — with the old and new value of every field that changed.
+the signup (v1), then each change — by the mechanic, by an admin, or a signup
+sent again after an old rejection — with the old and new value of every field that changed.
 
 ## Known caveats
 
@@ -194,7 +191,7 @@ signup — with the old and new value of every field that changed.
   haven't been checked by a native speaker yet — if something reads oddly in
   one of those languages, switch to English or Hindi (both verified) and let
   the team know which screen/string looked wrong.
-- SMS (a technician's approval, a farmer's welcome message) goes out from one
+- SMS (a farmer's welcome message) goes out from one
   Android phone running the SMS gateway app. If that phone is switched off,
   offline, or out of SMS balance, messages don't go out. Keep it charged and
   online.

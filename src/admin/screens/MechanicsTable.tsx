@@ -1,10 +1,15 @@
 import { RefreshCw, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { isWorkingStatus } from '../../../functions/src/shared/technicianStatus';
 import { PullToRefresh } from '../../components/PullToRefresh';
 import type { Mechanic } from '../../types';
 
-export function MechanicsTable({ mechanics, onApprove, onEdit, onReject, onRefresh, onToggleStatus, onView }: { mechanics: Mechanic[]; onApprove: (mechanic: Mechanic) => void; onEdit: (mechanic: Mechanic) => void; onReject: (mechanic: Mechanic) => void; onRefresh: () => Promise<void>; onToggleStatus: (mechanic: Mechanic) => void; onView: (mechanic: Mechanic) => void }) {
+// Records from before approval and deactivation were removed can still say `pending` or `inactive`; they work exactly
+// like `active`, so they show as it.
+const statusLabel = (status: Mechanic['status']) => (isWorkingStatus(status) ? 'active' : status);
+
+export function MechanicsTable({ mechanics, onEdit, onRefresh, onView }: { mechanics: Mechanic[]; onEdit: (mechanic: Mechanic) => void; onRefresh: () => Promise<void>; onView: (mechanic: Mechanic) => void }) {
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
 
@@ -17,7 +22,7 @@ export function MechanicsTable({ mechanics, onApprove, onEdit, onReject, onRefre
       mechanic.district,
       mechanic.state,
       mechanic.pincode,
-      mechanic.status,
+      statusLabel(mechanic.status),
       mechanic.experience,
       mechanic.machineExpertise,
     ].join(' ').toLowerCase();
@@ -43,22 +48,11 @@ export function MechanicsTable({ mechanics, onApprove, onEdit, onReject, onRefre
             {filtered.map((mechanic) => (
               <tr key={mechanic.id}>
                 <td>{mechanic.fullName}</td><td>{mechanic.phoneNumber}</td><td>{mechanic.village}</td><td>{mechanic.district}</td><td>{mechanic.experience}</td>
-                <td className="mechanics-status-column"><span className={`pill ${mechanic.status}`}>{mechanic.status}</span></td>
+                <td className="mechanics-status-column"><span className={`pill ${statusLabel(mechanic.status)}`}>{statusLabel(mechanic.status)}</span></td>
                 <td className="mechanics-actions-column">
                   <div className="actions mechanics-table-actions">
                     <button onClick={() => onView(mechanic)}>View</button>
                     <button onClick={() => onEdit(mechanic)}>Edit</button>
-                    {mechanic.status === 'pending' && (
-                      <>
-                        <button onClick={() => onApprove(mechanic)}>Approve</button>
-                        <button className="danger-text" onClick={() => onReject(mechanic)}>Reject</button>
-                      </>
-                    )}
-                    {(mechanic.status === 'active' || mechanic.status === 'inactive') && (
-                      <button className={mechanic.status === 'active' ? 'danger-text' : ''} onClick={() => onToggleStatus(mechanic)}>
-                        {mechanic.status === 'active' ? 'Deactivate' : 'Activate'}
-                      </button>
-                    )}
                   </div>
                 </td>
               </tr>

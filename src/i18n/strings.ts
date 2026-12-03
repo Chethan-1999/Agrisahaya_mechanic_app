@@ -21,6 +21,26 @@ export const LANGUAGES: Array<{ code: LanguageCode; label: string }> = [
  * technicians, especially the agricultural/technical terms.
  */
 export type StringKey =
+  | 'pinLabel'
+  | 'confirmPinLabel'
+  | 'newPinLabel'
+  | 'forgotPin'
+  | 'forgotPinHelp'
+  | 'setPinFirst'
+  | 'otpVerifiedSetPin'
+  | 'backToLogin'
+  | 'savePin'
+  | 'continueButton'
+  | 'pinInvalid'
+  | 'pinMismatch'
+  | 'pinWrong'
+  | 'pinLocked'
+  | 'durationMinutes'
+  | 'durationHours'
+  | 'alreadyRegisteredLogin'
+  | 'pinSaved'
+  | 'tooManyRequests'
+  | 'completeProfileToFinish'
   | 'technicianLogin'
   | 'technicianSignup'
   | 'technicianAccess'
@@ -38,16 +58,11 @@ export type StringKey =
   | 'signUp'
   | 'back'
   | 'mobileNumber'
-  | 'otp'
   | 'otpVerification'
-  | 'otpVerifiedComplete'
-  | 'otpVerifiedFields'
-  | 'verifyOtpEnableFields'
   | 'sendOtp'
   | 'verifyButton'
   | 'submitButton'
   | 'clear'
-  | 'phoneAlreadyExists'
   | 'codeSentBySms'
   | 'enterValidPhone'
   | 'sendCodeFirst'
@@ -66,24 +81,12 @@ export type StringKey =
   | 'otpSendLimit'
   | 'otpTooManyWrongCodes'
   | 'noAccountSignUpNow'
-  | 'alreadyRegisteredOpening'
   | 'signInFailed'
   | 'loggingIn'
   | 'sessionExpiredError'
   | 'somethingWentWrong'
-  | 'phoneVerifiedCompleteProfile'
   | 'registeredMessage'
-  | 'pendingHeading'
-  | 'rejectedHeading'
-  | 'inactiveHeading'
-  | 'pendingBody'
-  | 'rejectedBody'
-  | 'reapplyButton'
-  | 'reapplyTitle'
-  | 'reapplyHint'
-  | 'reapplySubmittedToast'
   | 'rejectionReasonLabel'
-  | 'inactiveBody'
   | 'supportLabel'
   | 'welcome'
   | 'welcomeToAgriSahaya'
@@ -181,16 +184,11 @@ const en: Record<StringKey, string> = {
   signUp: 'Sign Up',
   back: 'Back',
   mobileNumber: 'Mobile Number',
-  otp: 'OTP',
   otpVerification: 'OTP Verification',
-  otpVerifiedComplete: 'OTP verified. Complete your details.',
-  otpVerifiedFields: 'OTP verified. You can complete the form now.',
-  verifyOtpEnableFields: 'Verify OTP to enable profile fields.',
   sendOtp: 'Send OTP',
   verifyButton: 'Verify',
   submitButton: 'Submit',
   clear: 'Clear',
-  phoneAlreadyExists: 'A mechanic profile already exists for this phone number.',
   codeSentBySms: 'Code sent by SMS.',
   enterValidPhone: 'Enter a valid 10 digit phone number.',
   sendCodeFirst: 'Send yourself a code first.',
@@ -209,24 +207,12 @@ const en: Record<StringKey, string> = {
   otpSendLimit: "You have asked for too many codes. Please try again in {minutes} minutes.",
   otpTooManyWrongCodes: "Too many wrong codes. Tap Send OTP to get a new code.",
   noAccountSignUpNow: "No account found for this number. Fill in your details below to sign up.",
-  alreadyRegisteredOpening: "This number is already registered. Opening your account.",
   signInFailed: "Could not log you in. Please try again.",
   loggingIn: "Logging in...",
   sessionExpiredError: "You have been logged out. Please log in again.",
   somethingWentWrong: "Something went wrong. Please try again.",
-  phoneVerifiedCompleteProfile: 'Phone verified. Complete your profile to finish registering.',
-  registeredMessage: 'Registered — you will be notified once an admin verifies your account.',
-  pendingHeading: 'Account pending approval',
-  rejectedHeading: 'Account not approved',
-  inactiveHeading: 'Account deactivated',
-  pendingBody: "You'll be notified in the app once your payment and details are verified by admin.",
-  rejectedBody: 'Your registration was not approved. Contact support for details.',
-  reapplyButton: 'Apply again',
-  reapplyTitle: 'Apply again',
-  reapplyHint: 'Correct your details if needed, then send them to the admin again.',
-  reapplySubmittedToast: 'Application sent again. Wait for the admin to review it.',
+  registeredMessage: 'Registered! You can start receiving jobs now.',
   rejectionReasonLabel: 'Reason from admin',
-  inactiveBody: 'Your account has been deactivated. Contact support to reactivate it.',
   supportLabel: 'Support',
   welcome: 'Welcome',
   welcomeToAgriSahaya: 'Welcome to AgriSahay',
@@ -305,6 +291,26 @@ const en: Record<StringKey, string> = {
   farmerErrorState: 'Select a valid Indian state',
   farmerErrorMachinery: 'Select at least one machine',
   farmerErrorMachineryOther: 'Name the other machinery',
+  pinLabel: '4-digit PIN',
+  confirmPinLabel: 'Enter the same PIN again',
+  newPinLabel: 'New 4-digit PIN',
+  forgotPin: 'Forgot PIN?',
+  forgotPinHelp: 'Verify your number with OTP, then set a new PIN.',
+  setPinFirst: 'This account has no PIN yet. Verify with OTP and set one.',
+  otpVerifiedSetPin: 'OTP verified. Now set your new PIN.',
+  backToLogin: 'Back to login',
+  savePin: 'Save PIN',
+  continueButton: 'Continue',
+  pinInvalid: 'Enter a 4-digit PIN.',
+  pinMismatch: 'The two PINs are not the same. Enter it again.',
+  pinWrong: 'Wrong PIN. {count} tries left.',
+  pinLocked: 'Too many wrong PINs. Try again after {time}, or tap Forgot PIN.',
+  durationMinutes: '{n} minutes',
+  durationHours: '{n} hours',
+  alreadyRegisteredLogin: 'This number is already registered. Log in with your PIN.',
+  pinSaved: 'PIN saved.',
+  tooManyRequests: 'Too many attempts. Please try again in an hour.',
+  completeProfileToFinish: 'Fill in your details to finish signing up.',
 };
 
 const hi: Record<StringKey, string> = {
@@ -325,16 +331,11 @@ const hi: Record<StringKey, string> = {
   signUp: 'साइन अप',
   back: 'वापस',
   mobileNumber: 'मोबाइल नंबर',
-  otp: 'ओटीपी',
   otpVerification: 'ओटीपी सत्यापन',
-  otpVerifiedComplete: 'ओटीपी सत्यापित हो गया। अपनी जानकारी भरें।',
-  otpVerifiedFields: 'ओटीपी सत्यापित हो गया। अब फॉर्म भर सकते हैं।',
-  verifyOtpEnableFields: 'प्रोफाइल फ़ील्ड चालू करने के लिए ओटीपी सत्यापित करें।',
   sendOtp: 'ओटीपी भेजें',
   verifyButton: 'सत्यापित करें',
   submitButton: 'सबमिट करें',
   clear: 'साफ़ करें',
-  phoneAlreadyExists: 'इस फ़ोन नंबर के लिए मैकेनिक प्रोफाइल पहले से मौजूद है।',
   codeSentBySms: 'कोड एसएमएस से भेज दिया गया है।',
   enterValidPhone: 'सही 10 अंकों का मोबाइल नंबर डालें।',
   sendCodeFirst: 'पहले खुद को कोड भेजें।',
@@ -353,24 +354,12 @@ const hi: Record<StringKey, string> = {
   otpSendLimit: "आपने बहुत ज़्यादा कोड मँगवाए हैं। कृपया {minutes} मिनट बाद फिर से कोशिश करें।",
   otpTooManyWrongCodes: "बहुत बार गलत कोड डाला गया। नया कोड पाने के लिए Send OTP दबाएँ।",
   noAccountSignUpNow: "इस नंबर का कोई खाता नहीं मिला। साइन अप के लिए नीचे अपनी जानकारी भरें।",
-  alreadyRegisteredOpening: "यह नंबर पहले से रजिस्टर है। आपका खाता खोला जा रहा है।",
   signInFailed: "लॉगिन नहीं हो पाया। कृपया फिर से कोशिश करें।",
   loggingIn: "लॉगिन हो रहा है...",
   sessionExpiredError: "आप लॉग आउट हो गए हैं। कृपया फिर से लॉगिन करें।",
   somethingWentWrong: "कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।",
-  phoneVerifiedCompleteProfile: 'मोबाइल नंबर सत्यापित हो गया। रजिस्ट्रेशन पूरा करने के लिए प्रोफाइल भरें।',
-  registeredMessage: 'रजिस्ट्रेशन हो गया — एडमिन के खाता सत्यापित करने पर आपको सूचना मिलेगी।',
-  pendingHeading: 'खाता स्वीकृति के इंतज़ार में',
-  rejectedHeading: 'खाता स्वीकृत नहीं हुआ',
-  inactiveHeading: 'खाता निष्क्रिय कर दिया गया है',
-  pendingBody: 'एडमिन द्वारा भुगतान और जानकारी सत्यापित होने पर ऐप में सूचना मिलेगी।',
-  rejectedBody: 'आपका रजिस्ट्रेशन स्वीकृत नहीं हुआ। जानकारी के लिए सहायता से संपर्क करें।',
-  reapplyButton: 'फिर से आवेदन करें',
-  reapplyTitle: 'फिर से आवेदन करें',
-  reapplyHint: 'ज़रूरत हो तो अपनी जानकारी सुधारें और दोबारा भेजें।',
-  reapplySubmittedToast: 'आवेदन दोबारा भेज दिया गया। एडमिन की समीक्षा का इंतज़ार करें।',
+  registeredMessage: 'पंजीकरण हो गया! अब आप काम पा सकते हैं।',
   rejectionReasonLabel: 'एडमिन का कारण',
-  inactiveBody: 'आपका खाता निष्क्रिय कर दिया गया है। दोबारा चालू करने के लिए सहायता से संपर्क करें।',
   supportLabel: 'सहायता',
   welcome: 'स्वागत है',
   welcomeToAgriSahaya: 'एग्रीसहाय में आपका स्वागत है',
@@ -449,6 +438,26 @@ const hi: Record<StringKey, string> = {
   farmerErrorState: 'सही भारतीय राज्य चुनें',
   farmerErrorMachinery: 'कम से कम एक मशीन चुनें',
   farmerErrorMachineryOther: 'अन्य मशीन का नाम लिखें',
+  pinLabel: '4 अंकों का पिन',
+  confirmPinLabel: 'वही पिन फिर से डालें',
+  newPinLabel: 'नया 4 अंकों का पिन',
+  forgotPin: 'पिन भूल गए?',
+  forgotPinHelp: 'OTP से अपना नंबर सत्यापित करें, फिर नया पिन बनाएं।',
+  setPinFirst: 'इस खाते का अभी कोई पिन नहीं है। OTP से सत्यापित करके पिन बनाएं।',
+  otpVerifiedSetPin: 'OTP सत्यापित हो गया। अब अपना नया पिन बनाएं।',
+  backToLogin: 'लॉगिन पर वापस जाएं',
+  savePin: 'पिन सेव करें',
+  continueButton: 'आगे बढ़ें',
+  pinInvalid: '4 अंकों का पिन डालें।',
+  pinMismatch: 'दोनों पिन एक जैसे नहीं हैं। फिर से डालें।',
+  pinWrong: 'गलत पिन। {count} कोशिशें बाकी हैं।',
+  pinLocked: "बहुत बार गलत पिन डाला गया। {time} बाद फिर कोशिश करें, या 'पिन भूल गए?' दबाएं।",
+  durationMinutes: '{n} मिनट',
+  durationHours: '{n} घंटे',
+  alreadyRegisteredLogin: 'यह नंबर पहले से पंजीकृत है। अपने पिन से लॉगिन करें।',
+  pinSaved: 'पिन सेव हो गया।',
+  tooManyRequests: 'बहुत ज़्यादा कोशिशें। कृपया एक घंटे बाद फिर कोशिश करें।',
+  completeProfileToFinish: 'साइन अप पूरा करने के लिए अपनी जानकारी भरें।',
 };
 
 const kn: Record<StringKey, string> = {
@@ -469,16 +478,11 @@ const kn: Record<StringKey, string> = {
   signUp: 'ಸೈನ್ ಅಪ್',
   back: 'ಹಿಂದೆ',
   mobileNumber: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ',
-  otp: 'ಒಟಿಪಿ',
   otpVerification: 'ಒಟಿಪಿ ಪರಿಶೀಲನೆ',
-  otpVerifiedComplete: 'ಒಟಿಪಿ ಪರಿಶೀಲಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ.',
-  otpVerifiedFields: 'ಒಟಿಪಿ ಪರಿಶೀಲಿಸಲಾಗಿದೆ. ಈಗ ಫಾರ್ಮ್ ಭರ್ತಿ ಮಾಡಬಹುದು.',
-  verifyOtpEnableFields: 'ಪ್ರೊಫೈಲ್ ಕ್ಷೇತ್ರಗಳನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲು ಒಟಿಪಿ ಪರಿಶೀಲಿಸಿ.',
   sendOtp: 'ಒಟಿಪಿ ಕಳುಹಿಸಿ',
   verifyButton: 'ಪರಿಶೀಲಿಸಿ',
   submitButton: 'ಸಲ್ಲಿಸಿ',
   clear: 'ತೆರವುಗೊಳಿಸಿ',
-  phoneAlreadyExists: 'ಈ ಫೋನ್ ಸಂಖ್ಯೆಗೆ ಮೆಕ್ಯಾನಿಕ್ ಪ್ರೊಫೈಲ್ ಈಗಾಗಲೇ ಇದೆ.',
   codeSentBySms: 'ಕೋಡ್ ಅನ್ನು ಎಸ್‌ಎಂಎಸ್ ಮೂಲಕ ಕಳುಹಿಸಲಾಗಿದೆ.',
   enterValidPhone: 'ಸರಿಯಾದ 10 ಅಂಕಿಗಳ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.',
   sendCodeFirst: 'ಮೊದಲು ನಿಮಗೆ ಕೋಡ್ ಕಳುಹಿಸಿ.',
@@ -497,24 +501,12 @@ const kn: Record<StringKey, string> = {
   otpSendLimit: "ನೀವು ತುಂಬಾ ಕೋಡ್‌ಗಳನ್ನು ಕೇಳಿದ್ದೀರಿ. ದಯವಿಟ್ಟು {minutes} ನಿಮಿಷಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   otpTooManyWrongCodes: "ತುಂಬಾ ಬಾರಿ ತಪ್ಪು ಕೋಡ್ ನಮೂದಿಸಲಾಗಿದೆ. ಹೊಸ ಕೋಡ್‌ಗಾಗಿ Send OTP ಒತ್ತಿ.",
   noAccountSignUpNow: "ಈ ಸಂಖ್ಯೆಗೆ ಯಾವುದೇ ಖಾತೆ ಇಲ್ಲ. ಸೈನ್ ಅಪ್ ಮಾಡಲು ಕೆಳಗೆ ನಿಮ್ಮ ವಿವರಗಳನ್ನು ತುಂಬಿ.",
-  alreadyRegisteredOpening: "ಈ ಸಂಖ್ಯೆ ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಖಾತೆ ತೆರೆಯಲಾಗುತ್ತಿದೆ.",
   signInFailed: "ಲಾಗಿನ್ ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   loggingIn: "ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...",
   sessionExpiredError: "ನೀವು ಲಾಗ್ ಔಟ್ ಆಗಿದ್ದೀರಿ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಲಾಗಿನ್ ಮಾಡಿ.",
   somethingWentWrong: "ಏನೋ ತೊಂದರೆಯಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-  phoneVerifiedCompleteProfile: 'ಫೋನ್ ಪರಿಶೀಲಿಸಲಾಗಿದೆ. ನೋಂದಣಿ ಪೂರ್ಣಗೊಳಿಸಲು ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಭರ್ತಿ ಮಾಡಿ.',
-  registeredMessage: 'ನೋಂದಣಿ ಆಗಿದೆ — ಅಡ್ಮಿನ್ ನಿಮ್ಮ ಖಾತೆಯನ್ನು ಪರಿಶೀಲಿಸಿದ ನಂತರ ನಿಮಗೆ ತಿಳಿಸಲಾಗುವುದು.',
-  pendingHeading: 'ಖಾತೆ ಅನುಮೋದನೆಗೆ ಬಾಕಿ ಇದೆ',
-  rejectedHeading: 'ಖಾತೆ ಅನುಮೋದನೆಯಾಗಿಲ್ಲ',
-  inactiveHeading: 'ಖಾತೆ ನಿಷ್ಕ್ರಿಯಗೊಂಡಿದೆ',
-  pendingBody: 'ಅಡ್ಮಿನ್ ಪಾವತಿ ಮತ್ತು ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿದ ನಂತರ ಆ್ಯಪ್‌ನಲ್ಲಿ ನಿಮಗೆ ತಿಳಿಸಲಾಗುವುದು.',
-  rejectedBody: 'ನಿಮ್ಮ ನೋಂದಣಿ ಅನುಮೋದನೆಯಾಗಿಲ್ಲ. ವಿವರಗಳಿಗಾಗಿ ಸಹಾಯವಾಣಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.',
-  reapplyButton: 'ಮತ್ತೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ',
-  reapplyTitle: 'ಮತ್ತೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ',
-  reapplyHint: 'ಅಗತ್ಯವಿದ್ದರೆ ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಿ.',
-  reapplySubmittedToast: 'ಅರ್ಜಿಯನ್ನು ಮತ್ತೆ ಕಳುಹಿಸಲಾಗಿದೆ. ನಿರ್ವಾಹಕರ ಪರಿಶೀಲನೆಗಾಗಿ ಕಾಯಿರಿ.',
+  registeredMessage: 'ನೋಂದಣಿ ಆಯಿತು! ಈಗ ನೀವು ಕೆಲಸಗಳನ್ನು ಪಡೆಯಬಹುದು.',
   rejectionReasonLabel: 'ನಿರ್ವಾಹಕರ ಕಾರಣ',
-  inactiveBody: 'ನಿಮ್ಮ ಖಾತೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ಮರುಸಕ್ರಿಯಗೊಳಿಸಲು ಸಹಾಯವಾಣಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.',
   supportLabel: 'ಸಹಾಯವಾಣಿ',
   welcome: 'ಸ್ವಾಗತ',
   welcomeToAgriSahaya: 'ಅಗ್ರಿಸಹಾಯಕ್ಕೆ ಸ್ವಾಗತ',
@@ -593,6 +585,26 @@ const kn: Record<StringKey, string> = {
   farmerErrorState: 'ಸರಿಯಾದ ಭಾರತೀಯ ರಾಜ್ಯ ಆಯ್ಕೆಮಾಡಿ',
   farmerErrorMachinery: 'ಕನಿಷ್ಠ ಒಂದು ಯಂತ್ರ ಆಯ್ಕೆಮಾಡಿ',
   farmerErrorMachineryOther: 'ಇತರ ಯಂತ್ರದ ಹೆಸರು ಬರೆಯಿರಿ',
+  pinLabel: '4 ಅಂಕಿಯ ಪಿನ್',
+  confirmPinLabel: 'ಅದೇ ಪಿನ್ ಮತ್ತೆ ನಮೂದಿಸಿ',
+  newPinLabel: 'ಹೊಸ 4 ಅಂಕಿಯ ಪಿನ್',
+  forgotPin: 'ಪಿನ್ ಮರೆತಿರಾ?',
+  forgotPinHelp: 'OTP ಮೂಲಕ ನಿಮ್ಮ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ, ನಂತರ ಹೊಸ ಪಿನ್ ಹೊಂದಿಸಿ.',
+  setPinFirst: 'ಈ ಖಾತೆಗೆ ಇನ್ನೂ ಪಿನ್ ಇಲ್ಲ. OTP ಮೂಲಕ ಪರಿಶೀಲಿಸಿ ಪಿನ್ ಹೊಂದಿಸಿ.',
+  otpVerifiedSetPin: 'OTP ಪರಿಶೀಲಿಸಲಾಗಿದೆ. ಈಗ ನಿಮ್ಮ ಹೊಸ ಪಿನ್ ಹೊಂದಿಸಿ.',
+  backToLogin: 'ಲಾಗಿನ್‌ಗೆ ಹಿಂತಿರುಗಿ',
+  savePin: 'ಪಿನ್ ಉಳಿಸಿ',
+  continueButton: 'ಮುಂದುವರಿಸಿ',
+  pinInvalid: '4 ಅಂಕಿಯ ಪಿನ್ ನಮೂದಿಸಿ.',
+  pinMismatch: 'ಎರಡೂ ಪಿನ್‌ಗಳು ಒಂದೇ ಅಲ್ಲ. ಮತ್ತೆ ನಮೂದಿಸಿ.',
+  pinWrong: 'ತಪ್ಪು ಪಿನ್. ಇನ್ನೂ {count} ಪ್ರಯತ್ನಗಳು ಉಳಿದಿವೆ.',
+  pinLocked: "ಹಲವು ಬಾರಿ ತಪ್ಪು ಪಿನ್. {time} ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ 'ಪಿನ್ ಮರೆತಿರಾ?' ಒತ್ತಿ.",
+  durationMinutes: '{n} ನಿಮಿಷ',
+  durationHours: '{n} ಗಂಟೆ',
+  alreadyRegisteredLogin: 'ಈ ಸಂಖ್ಯೆ ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಪಿನ್‌ನಿಂದ ಲಾಗಿನ್ ಮಾಡಿ.',
+  pinSaved: 'ಪಿನ್ ಉಳಿಸಲಾಗಿದೆ.',
+  tooManyRequests: 'ಹಲವು ಪ್ರಯತ್ನಗಳು. ದಯವಿಟ್ಟು ಒಂದು ಗಂಟೆಯ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  completeProfileToFinish: 'ಸೈನ್ ಅಪ್ ಪೂರ್ಣಗೊಳಿಸಲು ನಿಮ್ಮ ವಿವರಗಳನ್ನು ತುಂಬಿ.',
 };
 
 const ta: Record<StringKey, string> = {
@@ -613,16 +625,11 @@ const ta: Record<StringKey, string> = {
   signUp: 'பதிவு',
   back: 'பின்செல்',
   mobileNumber: 'மொபைல் எண்',
-  otp: 'ஓடிபி',
   otpVerification: 'ஓடிபி சரிபார்ப்பு',
-  otpVerifiedComplete: 'ஓடிபி சரிபார்க்கப்பட்டது. உங்கள் விவரங்களை நிரப்பவும்.',
-  otpVerifiedFields: 'ஓடிபி சரிபார்க்கப்பட்டது. இப்போது படிவத்தை நிரப்பலாம்.',
-  verifyOtpEnableFields: 'சுயவிவர புலங்களை இயக்க ஓடிபியை சரிபார்க்கவும்.',
   sendOtp: 'ஓடிபி அனுப்பு',
   verifyButton: 'சரிபார்க்க',
   submitButton: 'சமர்ப்பி',
   clear: 'அழி',
-  phoneAlreadyExists: 'இந்த தொலைபேசி எண்ணிற்கு மெக்கானிக் சுயவிவரம் ஏற்கனவே உள்ளது.',
   codeSentBySms: 'குறியீடு எஸ்எம்எஸ் மூலம் அனுப்பப்பட்டது.',
   enterValidPhone: 'சரியான 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்.',
   sendCodeFirst: 'முதலில் உங்களுக்கு குறியீடு அனுப்புங்கள்.',
@@ -641,24 +648,12 @@ const ta: Record<StringKey, string> = {
   otpSendLimit: "நீங்கள் அதிக குறியீடுகளைக் கேட்டுள்ளீர்கள். {minutes} நிமிடங்கள் கழித்து மீண்டும் முயற்சிக்கவும்.",
   otpTooManyWrongCodes: "பலமுறை தவறான குறியீடு. புதிய குறியீட்டிற்கு Send OTP அழுத்தவும்.",
   noAccountSignUpNow: "இந்த எண்ணிற்கு கணக்கு இல்லை. பதிவு செய்ய கீழே உங்கள் விவரங்களை நிரப்பவும்.",
-  alreadyRegisteredOpening: "இந்த எண் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது. உங்கள் கணக்கு திறக்கப்படுகிறது.",
   signInFailed: "உள்நுழைய முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
   loggingIn: "உள்நுழைகிறது...",
   sessionExpiredError: "நீங்கள் வெளியேற்றப்பட்டீர்கள். மீண்டும் உள்நுழையவும்.",
   somethingWentWrong: "ஏதோ சிக்கல் ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்.",
-  phoneVerifiedCompleteProfile: 'மொபைல் எண் சரிபார்க்கப்பட்டது. பதிவை முடிக்க உங்கள் விவரங்களை நிரப்பவும்.',
-  registeredMessage: 'பதிவு முடிந்தது — நிர்வாகி உங்கள் கணக்கை சரிபார்த்தவுடன் உங்களுக்கு தெரிவிக்கப்படும்.',
-  pendingHeading: 'கணக்கு ஒப்புதலுக்காக காத்திருக்கிறது',
-  rejectedHeading: 'கணக்கு ஏற்கப்படவில்லை',
-  inactiveHeading: 'கணக்கு முடக்கப்பட்டது',
-  pendingBody: 'நிர்வாகி பணம் மற்றும் விவரங்களை சரிபார்த்தவுடன் ஆப்பில் உங்களுக்கு தெரிவிக்கப்படும்.',
-  rejectedBody: 'உங்கள் பதிவு ஏற்கப்படவில்லை. விவரங்களுக்கு உதவி மையத்தை தொடர்பு கொள்ளவும்.',
-  reapplyButton: 'மீண்டும் விண்ணப்பிக்கவும்',
-  reapplyTitle: 'மீண்டும் விண்ணப்பிக்கவும்',
-  reapplyHint: 'தேவைப்பட்டால் உங்கள் விவரங்களைத் திருத்தி மீண்டும் அனுப்பவும்.',
-  reapplySubmittedToast: 'விண்ணப்பம் மீண்டும் அனுப்பப்பட்டது. நிர்வாகியின் சரிபார்ப்புக்காகக் காத்திருக்கவும்.',
+  registeredMessage: 'பதிவு முடிந்தது! இப்போது நீங்கள் வேலைகளைப் பெறலாம்.',
   rejectionReasonLabel: 'நிர்வாகியின் காரணம்',
-  inactiveBody: 'உங்கள் கணக்கு முடக்கப்பட்டுள்ளது. மீண்டும் இயக்க உதவி மையத்தை தொடர்பு கொள்ளவும்.',
   supportLabel: 'உதவி மையம்',
   welcome: 'வரவேற்பு',
   welcomeToAgriSahaya: 'அக்ரிசஹாயாவிற்கு வரவேற்கிறோம்',
@@ -737,6 +732,26 @@ const ta: Record<StringKey, string> = {
   farmerErrorState: 'சரியான இந்திய மாநிலத்தைத் தேர்ந்தெடுக்கவும்',
   farmerErrorMachinery: 'குறைந்தது ஒரு இயந்திரத்தைத் தேர்ந்தெடுக்கவும்',
   farmerErrorMachineryOther: 'பிற இயந்திரத்தின் பெயரைக் குறிப்பிடவும்',
+  pinLabel: '4 இலக்க PIN',
+  confirmPinLabel: 'அதே PIN-ஐ மீண்டும் உள்ளிடவும்',
+  newPinLabel: 'புதிய 4 இலக்க PIN',
+  forgotPin: 'PIN மறந்துவிட்டதா?',
+  forgotPinHelp: 'OTP மூலம் உங்கள் எண்ணைச் சரிபார்த்து, பிறகு புதிய PIN அமைக்கவும்.',
+  setPinFirst: 'இந்தக் கணக்கிற்கு இன்னும் PIN இல்லை. OTP மூலம் சரிபார்த்து ஒன்றை அமைக்கவும்.',
+  otpVerifiedSetPin: 'OTP சரிபார்க்கப்பட்டது. இப்போது உங்கள் புதிய PIN-ஐ அமைக்கவும்.',
+  backToLogin: 'உள்நுழைவுக்குத் திரும்பு',
+  savePin: 'PIN-ஐ சேமி',
+  continueButton: 'தொடரவும்',
+  pinInvalid: '4 இலக்க PIN-ஐ உள்ளிடவும்.',
+  pinMismatch: 'இரண்டு PIN-களும் ஒன்றாக இல்லை. மீண்டும் உள்ளிடவும்.',
+  pinWrong: 'தவறான PIN. இன்னும் {count} முயற்சிகள் உள்ளன.',
+  pinLocked: "பலமுறை தவறான PIN. {time} கழித்து மீண்டும் முயற்சிக்கவும், அல்லது 'PIN மறந்துவிட்டதா?' என்பதைத் தட்டவும்.",
+  durationMinutes: '{n} நிமிடம்',
+  durationHours: '{n} மணி நேரம்',
+  alreadyRegisteredLogin: 'இந்த எண் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது. உங்கள் PIN மூலம் உள்நுழையவும்.',
+  pinSaved: 'PIN சேமிக்கப்பட்டது.',
+  tooManyRequests: 'அதிக முயற்சிகள். ஒரு மணி நேரம் கழித்து மீண்டும் முயற்சிக்கவும்.',
+  completeProfileToFinish: 'பதிவை முடிக்க உங்கள் விவரங்களை நிரப்பவும்.',
 };
 
 const te: Record<StringKey, string> = {
@@ -757,16 +772,11 @@ const te: Record<StringKey, string> = {
   signUp: 'సైన్ అప్',
   back: 'వెనక్కి',
   mobileNumber: 'మొబైల్ నంబర్',
-  otp: 'ఓటీపీ',
   otpVerification: 'ఓటీపీ ధృవీకరణ',
-  otpVerifiedComplete: 'ఓటీపీ ధృవీకరించబడింది. మీ వివరాలను పూర్తి చేయండి.',
-  otpVerifiedFields: 'ఓటీపీ ధృవీకరించబడింది. ఇప్పుడు ఫారమ్ పూర్తి చేయవచ్చు.',
-  verifyOtpEnableFields: 'ప్రొఫైల్ ఫీల్డ్‌లను ప్రారంభించడానికి ఓటీపీ ధృవీకరించండి.',
   sendOtp: 'ఓటీపీ పంపండి',
   verifyButton: 'ధృవీకరించండి',
   submitButton: 'సమర్పించండి',
   clear: 'క్లియర్',
-  phoneAlreadyExists: 'ఈ ఫోన్ నంబర్‌కు మెకానిక్ ప్రొఫైల్ ఇప్పటికే ఉంది.',
   codeSentBySms: 'కోడ్ ఎస్ఎంఎస్ ద్వారా పంపబడింది.',
   enterValidPhone: 'సరైన 10 అంకెల ఫోన్ నంబర్ నమోదు చేయండి.',
   sendCodeFirst: 'ముందుగా మీకు కోడ్ పంపండి.',
@@ -785,24 +795,12 @@ const te: Record<StringKey, string> = {
   otpSendLimit: "మీరు చాలా కోడ్‌లు అడిగారు. దయచేసి {minutes} నిమిషాల తర్వాత మళ్లీ ప్రయత్నించండి.",
   otpTooManyWrongCodes: "చాలాసార్లు తప్పు కోడ్ నమోదు చేశారు. కొత్త కోడ్ కోసం Send OTP నొక్కండి.",
   noAccountSignUpNow: "ఈ నంబర్‌కు ఖాతా లేదు. సైన్ అప్ కోసం కింద మీ వివరాలు నింపండి.",
-  alreadyRegisteredOpening: "ఈ నంబర్ ఇప్పటికే నమోదై ఉంది. మీ ఖాతా తెరుస్తున్నాం.",
   signInFailed: "లాగిన్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.",
   loggingIn: "లాగిన్ అవుతోంది...",
   sessionExpiredError: "మీరు లాగ్ అవుట్ అయ్యారు. దయచేసి మళ్లీ లాగిన్ అవ్వండి.",
   somethingWentWrong: "ఏదో సమస్య వచ్చింది. దయచేసి మళ్లీ ప్రయత్నించండి.",
-  phoneVerifiedCompleteProfile: 'ఫోన్ నంబర్ ధృవీకరించబడింది. నమోదును పూర్తి చేయడానికి మీ ప్రొఫైల్ నింపండి.',
-  registeredMessage: 'నమోదు పూర్తయింది — అడ్మిన్ మీ ఖాతాను ధృవీకరించిన తర్వాత మీకు తెలియజేయబడుతుంది.',
-  pendingHeading: 'ఖాతా ఆమోదం కోసం వేచి ఉంది',
-  rejectedHeading: 'ఖాతా ఆమోదించబడలేదు',
-  inactiveHeading: 'ఖాతా నిష్క్రియం చేయబడింది',
-  pendingBody: 'అడ్మిన్ చెల్లింపు మరియు వివరాలను ధృవీకరించిన తర్వాత యాప్‌లో మీకు తెలియజేయబడుతుంది.',
-  rejectedBody: 'మీ నమోదు ఆమోదించబడలేదు. వివరాల కోసం సహాయ కేంద్రాన్ని సంప్రదించండి.',
-  reapplyButton: 'మళ్లీ దరఖాస్తు చేయండి',
-  reapplyTitle: 'మళ్లీ దరఖాస్తు చేయండి',
-  reapplyHint: 'అవసరమైతే మీ వివరాలను సరిచేసి మళ్లీ పంపండి.',
-  reapplySubmittedToast: 'దరఖాస్తు మళ్లీ పంపబడింది. అడ్మిన్ సమీక్ష కోసం వేచి ఉండండి.',
+  registeredMessage: 'నమోదు పూర్తైంది! ఇప్పుడు మీరు పనులు పొందవచ్చు.',
   rejectionReasonLabel: 'అడ్మిన్ కారణం',
-  inactiveBody: 'మీ ఖాతా నిష్క్రియం చేయబడింది. మళ్లీ సక్రియం చేయడానికి సహాయ కేంద్రాన్ని సంప్రదించండి.',
   supportLabel: 'సహాయ కేంద్రం',
   welcome: 'స్వాగతం',
   welcomeToAgriSahaya: 'అగ్రిసహాయకు స్వాగతం',
@@ -881,6 +879,26 @@ const te: Record<StringKey, string> = {
   farmerErrorState: 'సరైన భారతీయ రాష్ట్రాన్ని ఎంచుకోండి',
   farmerErrorMachinery: 'కనీసం ఒక యంత్రాన్ని ఎంచుకోండి',
   farmerErrorMachineryOther: 'ఇతర యంత్రం పేరు రాయండి',
+  pinLabel: '4 అంకెల పిన్',
+  confirmPinLabel: 'అదే పిన్ మళ్ళీ నమోదు చేయండి',
+  newPinLabel: 'కొత్త 4 అంకెల పిన్',
+  forgotPin: 'పిన్ మర్చిపోయారా?',
+  forgotPinHelp: 'OTP తో మీ నంబర్‌ను ధృవీకరించి, తర్వాత కొత్త పిన్ పెట్టండి.',
+  setPinFirst: 'ఈ ఖాతాకు ఇంకా పిన్ లేదు. OTP తో ధృవీకరించి పిన్ పెట్టండి.',
+  otpVerifiedSetPin: 'OTP ధృవీకరించబడింది. ఇప్పుడు మీ కొత్త పిన్ పెట్టండి.',
+  backToLogin: 'లాగిన్‌కు తిరిగి వెళ్ళండి',
+  savePin: 'పిన్ సేవ్ చేయండి',
+  continueButton: 'కొనసాగించండి',
+  pinInvalid: '4 అంకెల పిన్ నమోదు చేయండి.',
+  pinMismatch: 'రెండు పిన్‌లు ఒకేలా లేవు. మళ్ళీ నమోదు చేయండి.',
+  pinWrong: 'తప్పు పిన్. ఇంకా {count} ప్రయత్నాలు ఉన్నాయి.',
+  pinLocked: "చాలాసార్లు తప్పు పిన్. {time} తర్వాత మళ్ళీ ప్రయత్నించండి, లేదా 'పిన్ మర్చిపోయారా?' నొక్కండి.",
+  durationMinutes: '{n} నిమిషాలు',
+  durationHours: '{n} గంటలు',
+  alreadyRegisteredLogin: 'ఈ నంబర్ ఇప్పటికే నమోదైంది. మీ పిన్‌తో లాగిన్ అవ్వండి.',
+  pinSaved: 'పిన్ సేవ్ అయింది.',
+  tooManyRequests: 'చాలా ప్రయత్నాలు. దయచేసి ఒక గంట తర్వాత మళ్ళీ ప్రయత్నించండి.',
+  completeProfileToFinish: 'సైన్ అప్ పూర్తి చేయడానికి మీ వివరాలు నింపండి.',
 };
 
 const ml: Record<StringKey, string> = {
@@ -901,16 +919,11 @@ const ml: Record<StringKey, string> = {
   signUp: 'സൈൻ അപ്പ്',
   back: 'തിരികെ',
   mobileNumber: 'മൊബൈൽ നമ്പർ',
-  otp: 'ഒടിപി',
   otpVerification: 'ഒടിപി പരിശോധന',
-  otpVerifiedComplete: 'ഒടിപി പരിശോധിച്ചു. നിങ്ങളുടെ വിവരങ്ങൾ പൂർത്തിയാക്കുക.',
-  otpVerifiedFields: 'ഒടിപി പരിശോധിച്ചു. ഇനി ഫോം പൂരിപ്പിക്കാം.',
-  verifyOtpEnableFields: 'പ്രൊഫൈൽ ഫീൽഡുകൾ പ്രവർത്തനക്ഷമമാക്കാൻ ഒടിപി പരിശോധിക്കുക.',
   sendOtp: 'ഒടിപി അയയ്ക്കുക',
   verifyButton: 'പരിശോധിക്കുക',
   submitButton: 'സമർപ്പിക്കുക',
   clear: 'ക്ലിയർ',
-  phoneAlreadyExists: 'ഈ ഫോൺ നമ്പറിന് മെക്കാനിക് പ്രൊഫൈൽ ഇതിനകം നിലവിലുണ്ട്.',
   codeSentBySms: 'കോഡ് എസ്എംഎസ് വഴി അയച്ചു.',
   enterValidPhone: 'ശരിയായ 10 അക്ക ഫോൺ നമ്പർ നൽകുക.',
   sendCodeFirst: 'ആദ്യം നിങ്ങൾക്ക് ഒരു കോഡ് അയയ്ക്കുക.',
@@ -929,24 +942,12 @@ const ml: Record<StringKey, string> = {
   otpSendLimit: "നിങ്ങൾ വളരെയധികം കോഡുകൾ ആവശ്യപ്പെട്ടു. ദയവായി {minutes} മിനിറ്റിനു ശേഷം വീണ്ടും ശ്രമിക്കുക.",
   otpTooManyWrongCodes: "പലതവണ തെറ്റായ കോഡ് നൽകി. പുതിയ കോഡിനായി Send OTP അമർത്തുക.",
   noAccountSignUpNow: "ഈ നമ്പറിന് അക്കൗണ്ട് ഇല്ല. സൈൻ അപ്പ് ചെയ്യാൻ താഴെ നിങ്ങളുടെ വിവരങ്ങൾ നൽകുക.",
-  alreadyRegisteredOpening: "ഈ നമ്പർ ഇതിനകം രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്. നിങ്ങളുടെ അക്കൗണ്ട് തുറക്കുന്നു.",
   signInFailed: "ലോഗിൻ ചെയ്യാനായില്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക.",
   loggingIn: "ലോഗിൻ ചെയ്യുന്നു...",
   sessionExpiredError: "നിങ്ങൾ ലോഗ് ഔട്ട് ആയി. ദയവായി വീണ്ടും ലോഗിൻ ചെയ്യുക.",
   somethingWentWrong: "എന്തോ പ്രശ്നം സംഭവിച്ചു. ദയവായി വീണ്ടും ശ്രമിക്കുക.",
-  phoneVerifiedCompleteProfile: 'ഫോൺ നമ്പർ പരിശോധിച്ചു. രജിസ്ട്രേഷൻ പൂർത്തിയാക്കാൻ നിങ്ങളുടെ പ്രൊഫൈൽ പൂരിപ്പിക്കുക.',
-  registeredMessage: 'രജിസ്ട്രേഷൻ പൂർത്തിയായി — അഡ്മിൻ നിങ്ങളുടെ അക്കൗണ്ട് പരിശോധിച്ച ശേഷം അറിയിക്കും.',
-  pendingHeading: 'അക്കൗണ്ട് അംഗീകാരത്തിനായി കാത്തിരിക്കുന്നു',
-  rejectedHeading: 'അക്കൗണ്ട് അംഗീകരിച്ചില്ല',
-  inactiveHeading: 'അക്കൗണ്ട് നിർജ്ജീവമാക്കി',
-  pendingBody: 'അഡ്മിൻ പേയ്‌മെന്റും വിവരങ്ങളും പരിശോധിച്ച ശേഷം ആപ്പിൽ നിങ്ങളെ അറിയിക്കും.',
-  rejectedBody: 'നിങ്ങളുടെ രജിസ്ട്രേഷൻ അംഗീകരിച്ചില്ല. വിവരങ്ങൾക്ക് സപ്പോർട്ടുമായി ബന്ധപ്പെടുക.',
-  reapplyButton: 'വീണ്ടും അപേക്ഷിക്കുക',
-  reapplyTitle: 'വീണ്ടും അപേക്ഷിക്കുക',
-  reapplyHint: 'ആവശ്യമെങ്കിൽ നിങ്ങളുടെ വിവരങ്ങൾ തിരുത്തി വീണ്ടും അയയ്ക്കുക.',
-  reapplySubmittedToast: 'അപേക്ഷ വീണ്ടും അയച്ചു. അഡ്മിന്റെ പരിശോധനയ്ക്കായി കാത്തിരിക്കുക.',
+  registeredMessage: 'രജിസ്ട്രേഷൻ പൂർത്തിയായി! ഇനി നിങ്ങൾക്ക് ജോലികൾ ലഭിക്കും.',
   rejectionReasonLabel: 'അഡ്മിന്റെ കാരണം',
-  inactiveBody: 'നിങ്ങളുടെ അക്കൗണ്ട് നിർജ്ജീവമാക്കിയിരിക്കുന്നു. വീണ്ടും സജീവമാക്കാൻ സപ്പോർട്ടുമായി ബന്ധപ്പെടുക.',
   supportLabel: 'സപ്പോർട്ട്',
   welcome: 'സ്വാഗതം',
   welcomeToAgriSahaya: 'അഗ്രിസഹായയിലേക്ക് സ്വാഗതം',
@@ -1025,6 +1026,26 @@ const ml: Record<StringKey, string> = {
   farmerErrorState: 'ശരിയായ ഇന്ത്യൻ സംസ്ഥാനം തിരഞ്ഞെടുക്കുക',
   farmerErrorMachinery: 'കുറഞ്ഞത് ഒരു യന്ത്രം തിരഞ്ഞെടുക്കുക',
   farmerErrorMachineryOther: 'മറ്റ് യന്ത്രത്തിന്റെ പേര് എഴുതുക',
+  pinLabel: '4 അക്ക പിൻ',
+  confirmPinLabel: 'അതേ പിൻ വീണ്ടും നൽകുക',
+  newPinLabel: 'പുതിയ 4 അക്ക പിൻ',
+  forgotPin: 'പിൻ മറന്നോ?',
+  forgotPinHelp: 'OTP ഉപയോഗിച്ച് നിങ്ങളുടെ നമ്പർ സ്ഥിരീകരിച്ച്, പുതിയ പിൻ സജ്ജമാക്കുക.',
+  setPinFirst: 'ഈ അക്കൗണ്ടിന് ഇതുവരെ പിൻ ഇല്ല. OTP ഉപയോഗിച്ച് സ്ഥിരീകരിച്ച് ഒരു പിൻ സജ്ജമാക്കുക.',
+  otpVerifiedSetPin: 'OTP സ്ഥിരീകരിച്ചു. ഇനി നിങ്ങളുടെ പുതിയ പിൻ സജ്ജമാക്കുക.',
+  backToLogin: 'ലോഗിനിലേക്ക് മടങ്ങുക',
+  savePin: 'പിൻ സേവ് ചെയ്യുക',
+  continueButton: 'തുടരുക',
+  pinInvalid: '4 അക്ക പിൻ നൽകുക.',
+  pinMismatch: 'രണ്ട് പിന്നുകളും ഒന്നല്ല. വീണ്ടും നൽകുക.',
+  pinWrong: 'തെറ്റായ പിൻ. ഇനി {count} ശ്രമങ്ങൾ ബാക്കി.',
+  pinLocked: "പലതവണ തെറ്റായ പിൻ. {time} കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക, അല്ലെങ്കിൽ 'പിൻ മറന്നോ?' അമർത്തുക.",
+  durationMinutes: '{n} മിനിറ്റ്',
+  durationHours: '{n} മണിക്കൂർ',
+  alreadyRegisteredLogin: 'ഈ നമ്പർ ഇതിനകം രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്. നിങ്ങളുടെ പിൻ ഉപയോഗിച്ച് ലോഗിൻ ചെയ്യുക.',
+  pinSaved: 'പിൻ സേവ് ചെയ്തു.',
+  tooManyRequests: 'വളരെയധികം ശ്രമങ്ങൾ. ഒരു മണിക്കൂർ കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.',
+  completeProfileToFinish: 'സൈൻ അപ്പ് പൂർത്തിയാക്കാൻ നിങ്ങളുടെ വിവരങ്ങൾ നൽകുക.',
 };
 
 export const strings: Record<LanguageCode, Record<StringKey, string>> = { en, hi, kn, ta, te, ml };

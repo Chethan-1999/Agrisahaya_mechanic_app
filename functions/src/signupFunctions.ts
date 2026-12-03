@@ -1,28 +1,28 @@
-import { FieldValue } from 'firebase-admin/firestore';
-import { HttpsError } from 'firebase-functions/v2/https';
+import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 
-import { requireUid } from './lib/authz';
 import { db } from './lib/firebaseAdmin';
 import { EMPTY_JOB_STATS } from './lib/jobStats';
 import * as notify from './lib/notifications';
 import { onCall } from './lib/onCall';
-import { recordProfileEdit } from './lib/profileEdits';
+import { currentProfileVersion, recordProfileEdit } from './lib/profileEdits';
 import { pushToAdmins } from './lib/push';
 import { getSettings } from './lib/settings';
 import { technicianRef } from './lib/technicians';
 import { parseProfile } from './lib/validation';
+import { needsSignup } from './shared/technicianStatus';
 
 /**
- * Creates the technician record for an already-verified phone number.
+ * Creates the technician record for the signed-in phone number, active straight away (there is no admin approval).
  *
- * Phone ownership is proven before this ever runs — by Firebase's own Phone
- * Auth in production, or the local dev provider's devSignIn in the emulator
- * (see services/otp/ on the client, functions/src/devFunctions.ts here).
- * Either way, `request.auth.token.phone_number` is trustworthy: Firebase
- * sets it directly from the Auth user record, so there's nothing left for
- * this function to verify — it only has one job, creating the record.
+ * The caller is signed in with the custom token setPin returned at sign-up (pinFunctions.ts), or by Forgot PIN's
+ * OTP. Either way `request.auth.token.phone_number` comes from the Auth user record, set by the server, so it can be
+ * trusted. Sign-up does not prove the technician owns the number; whoever does can take the account over with
+ * Forgot PIN, which does.
  */
-export const completeSignup = onCall(async (request) => {
+export const completeSignup = onCall(signUp);
+
+/** Also answers `reapplySignup` from app versions that still have the old Reapply screen (legacyFunctions.ts). */
+export async function signUp(request: CallableRequest) {
   const uid = request.auth?.uid;
   const phone = request.auth?.token?.phone_number as string | undefined;
 
@@ -34,68 +34,41 @@ export const completeSignup = onCall(async (request) => {
   const ref = technicianRef(uid);
 
   await db.runTransaction(async (tx) => {
-    if ((await tx.get(ref)).exists) {
+    const snap = await tx.get(ref);
+    const before = snap.data();
+
+    // A record turned down by the old admin review counts as no account: signing up again replaces it (the history in
+    // profileEdits keeps what it said before). Anything else means the profile is already there.
+    if (before && !needsSignup(before.status)) {
       throw new HttpsError('already-exists', 'A profile already exists for this account.');
     }
 
     const now = new Date().toISOString();
     // Version 1 of the profile is the signup itself (lib/profileEdits.ts).
-    const profileVersion = recordProfileEdit(tx, uid, undefined, profile, 'signup', uid, now) ?? 1;
+    const profileVersion = recordProfileEdit(tx, uid, before, profile, before ? 'reapply' : 'signup', uid, now)
+      ?? (before ? currentProfileVersion(before) : 1);
 
-    tx.create(ref, {
+    const record = {
       ...profile,
       phoneNumber: phone,
-      status: 'pending',
-      paymentVerified: false,
-      fcmToken: null,
-      jobStats: EMPTY_JOB_STATS,
-      walletPoints: 0,
+      // No admin approval: an account can take jobs from the moment it is created.
+      status: 'active',
+      paymentVerified: before?.paymentVerified ?? false,
+      fcmToken: before?.fcmToken ?? null,
+      jobStats: before?.jobStats ?? EMPTY_JOB_STATS,
+      walletPoints: before?.walletPoints ?? 0,
       profileVersion,
-      createdAt: now,
+      createdAt: before?.createdAt ?? now,
       updatedAt: now,
       approvedBy: null,
-    });
+      rejectionReason: null,
+    };
+
+    if (before) tx.set(ref, { ...record, reappliedAt: now }, { merge: true });
+    else tx.create(ref, record);
   });
 
   await pushToAdmins(notify.newSignup(uid, profile));
 
   return { status: 'created' };
-});
-
-/**
- * A technician whose signup was rejected sends it again — as often as they like. Same phone, same record: the profile
- * is overwritten with the (possibly corrected) details and the status goes back to `pending` for the admin to review.
- */
-export const reapplySignup = onCall(async (request) => {
-  const uid = requireUid(request);
-  const profile = parseProfile(request.data?.profile, await getSettings());
-  const ref = technicianRef(uid);
-
-  await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-
-    if (!snap.exists) {
-      throw new HttpsError('not-found', 'Mechanic profile not found.');
-    }
-    if (snap.data()?.status !== 'rejected') {
-      throw new HttpsError('failed-precondition', 'Only a rejected signup can be sent again.');
-    }
-
-    const now = new Date().toISOString();
-    const profileVersion = recordProfileEdit(tx, uid, snap.data(), profile, 'reapply', uid, now);
-
-    tx.update(ref, {
-      ...profile,
-      ...(profileVersion !== null && { profileVersion }),
-      status: 'pending',
-      rejectionReason: null,
-      reapplyCount: FieldValue.increment(1),
-      reappliedAt: now,
-      updatedAt: now,
-    });
-  });
-
-  await pushToAdmins(notify.signupResent(uid, profile.fullName));
-
-  return { status: 'ok' };
-});
+}

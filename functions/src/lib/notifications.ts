@@ -42,25 +42,6 @@ export const jobCancelled = (jobId: string, job: JobRef): PushPayload => ({
   data: { type: 'job-cancelled', jobId },
 });
 
-export const jobsReleased = (count: number): PushPayload => ({
-  title: 'Jobs taken back',
-  body: `Your account was deactivated, so ${count} job${count === 1 ? ' was' : 's were'} taken back and will be reassigned. Contact support if this looks wrong.`,
-  data: { type: 'jobs-released' },
-});
-
-export const accountActivated = (): PushPayload => ({
-  title: '🎉 Welcome to Agrisahay!',
-  body: "You're verified and ready to go. New jobs will land right here — keep the app handy!",
-  data: { type: 'account-activated' },
-});
-
-/**
- * The SMS twin of accountActivated (sent through lib/sms.ts), for a technician who isn't watching the app. Plain GSM
- * text with the first name only, so it stays one 160-character SMS part.
- */
-export const accountActivatedSms = (fullName: string, supportPhoneNumber: string) =>
-  `Agrisahay: Hi ${fullName.trim().split(/\s+/)[0] || 'there'}, your technician account is approved. ` +
-  `Open the Agrisahay app to start receiving jobs. Help: ${supportPhoneNumber}`;
 
 export const announcement = (announcementId: string, title: string, body: string): PushPayload => ({
   title: `📢 ${title}`,
@@ -94,13 +75,7 @@ export const technicianJobAction = (action: TechnicianJobAction, technicianName:
 
 export const newSignup = (technicianId: string, profile: { fullName: string; village: string; district: string }): PushPayload => ({
   title: '🆕 New mechanic signup',
-  body: `${profile.fullName} · ${profile.village}, ${profile.district} — tap to review`,
-  data: { type: 'admin-signup', technicianId },
-});
-
-export const signupResent = (technicianId: string, fullName: string): PushPayload => ({
-  title: '🔁 Signup sent again',
-  body: `${fullName} updated their rejected signup — tap to review`,
+  body: `${profile.fullName} · ${profile.village}, ${profile.district} — tap to view`,
   data: { type: 'admin-signup', technicianId },
 });
 

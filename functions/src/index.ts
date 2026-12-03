@@ -12,5 +12,8 @@ export {
   declineJob,
   updateJob,
 } from './jobFunctions';
-export { completeSignup, reapplySignup } from './signupFunctions';
-export { adminUpdateProfile, revokeOtherSessions, reviewSignup, setTechnicianStatus, updateDeviceInfo, updateOwnProfile } from './technicianFunctions';
+export { checkPinStatus, setPin, verifyPin } from './pinFunctions';
+export { completeSignup } from './signupFunctions';
+export { adminUpdateProfile, revokeOtherSessions, updateDeviceInfo, updateOwnProfile } from './technicianFunctions';
+// Only for app versions already installed on phones; see legacyFunctions.ts before removing.
+export { reapplySignup, reviewSignup, setTechnicianStatus } from './legacyFunctions';
