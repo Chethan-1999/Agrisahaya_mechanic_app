@@ -2,6 +2,7 @@ export { registerAdminDevice, unregisterAdminDevice } from './adminFunctions';
 export { postAnnouncement } from './announcementFunctions';
 export { devSignIn } from './devFunctions';
 export { recordFarmerSmsSentFromPhone, resendFarmerSubscriptionSms, reviewFarmerSubscription, submitFarmerSubscription } from './farmerSubscriptionFunctions';
+export { health } from './healthFunctions';
 export {
   acceptJob,
   assignJob,
